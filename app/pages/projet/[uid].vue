@@ -21,7 +21,7 @@ const slider = useTemplateRef<InstanceType<typeof ImageSlider>>('slider')
     :title="project.name"
     :tags="project.tags"
     :html="project.html"
-    @entered="slider?.preload()"
+    @entered="slider?.start()"
     @leaving="slider?.stop()"
     @browse="slider?.onWheel($event)"
   >

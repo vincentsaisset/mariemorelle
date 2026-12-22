@@ -306,11 +306,11 @@ export interface ProjectDocumentDataCategoriesItem {
 }
 
 /**
- * Item in *Projet → Images du projet*
+ * Item in *Projet → Visuels du projet*
  */
 export interface ProjectDocumentDataGalleryItem {
 	/**
-	 * Image field in *Projet → Images du projet*
+	 * Image (ou image d'attente de la vidéo) field in *Projet → Visuels du projet*
 	 *
 	 * - **Field Type**: Image
 	 * - **Placeholder**: *None*
@@ -318,6 +318,27 @@ export interface ProjectDocumentDataGalleryItem {
 	 * - **Documentation**: https://prismic.io/docs/fields/image
 	 */
 	image: prismic.ImageField<never>;
+	
+	/**
+	 * Vidéo (facultatif, MP4) field in *Projet → Visuels du projet*
+	 *
+	 * - **Field Type**: Link to Media
+	 * - **Placeholder**: *None*
+	 * - **API ID Path**: project.gallery[].video
+	 * - **Documentation**: https://prismic.io/docs/fields/link-to-media
+	 */
+	video: prismic.LinkToMediaField<prismic.FieldState, never>;
+	
+	/**
+	 * Son de la vidéo field in *Projet → Visuels du projet*
+	 *
+	 * - **Field Type**: Boolean
+	 * - **Placeholder**: *None*
+	 * - **Default Value**: false
+	 * - **API ID Path**: project.gallery[].video_sound
+	 * - **Documentation**: https://prismic.io/docs/fields/boolean
+	 */
+	video_sound: prismic.BooleanField;
 }
 
 /**
@@ -358,7 +379,7 @@ interface ProjectDocumentData {
 	text: prismic.RichTextField;
 	
 	/**
-	 * Images du projet field in *Projet*
+	 * Visuels du projet field in *Projet*
 	 *
 	 * - **Field Type**: Group
 	 * - **Placeholder**: *None*

@@ -14,7 +14,7 @@ npm run generate   # site statique dans .output/public
 npm run test:e2e   # Playwright sur le site généré : lancer `generate` avant
 ```
 
-Les tests e2e s'appuient sur les contenus réels de Prismic (nombre de projets, titres) : un échec peut venir d'un changement de contenu.
+Les tests e2e s'appuient sur les contenus réels de Prismic (nombre de projets, titres) : un échec peut venir d'un changement de contenu. `video.spec.ts` ajoute lui-même une vidéo aux contenus.
 
 ## Contenus
 
@@ -31,6 +31,7 @@ Les tests e2e s'appuient sur les contenus réels de Prismic (nombre de projets, 
 - **GSAP** s'importe depuis `~/utils/gsap`, qui enregistre les plugins. Les boucles de rendu passent par `gsap.ticker` et se retirent dans `onBeforeUnmount`.
 - **Défilement** : la page ne défile pas (`html` fixe, `overflow: hidden`). Listes et textes bougent par `Draggable` ou selon la souris.
 - **Carrousel** (`ImageSlider.vue`) : glisser depuis les flèches à la souris ou au doigt, clavier, et molette au-dessus de 690 px. Au-dessus du texte d'un projet, la molette verticale fait défiler ce texte s'il dépasse l'écran ; sinon, et pour tout geste horizontal, elle change de visuel. `app/utils/wheel-steps.ts` limite un geste à une image, inertie du trackpad comprise.
+- **Vidéos** (`ImageSlider.vue`) : seule celle du visuel affiché joue, en boucle, et seulement quand aucun geste n'est en cours (`next` vide). Si le navigateur refuse la lecture, ou en animations réduites, le bouton play apparaît. L'image du même élément de `gallery` sert d'image d'attente. Les zones des flèches couvrent tout le visuel : un clic sur la vidéo (pause) se distingue d'un glissement dans `release`.
 - **Aquarelle** (`PaintingCanvas.vue`, About et 404) : WebGL 2, avec repli sur un pinceau en canvas 2D. Sur About, un masque fourni par Prismic la limite aux bulles.
 - Points de rupture : 400, 690, 1024 et 1200 px, dans `app/utils/breakpoints.ts` et repris en dur dans les media queries CSS. Modifier les deux ensemble.
 

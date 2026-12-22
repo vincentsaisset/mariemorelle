@@ -15,6 +15,13 @@ const meta = (data: { meta_title: KeyTextField, meta_description: KeyTextField, 
   ogImage: src(data.meta_image),
 })
 
+/** Un fichier image choisi par erreur dans le champ vidéo est ignoré */
+const visual = ({ image, video, video_sound: sound }: Content.ProjectDocumentDataGalleryItem): ProjectImage => ({
+  url: src(image),
+  alt: image.alt ?? '',
+  ...(isFilled.linkToMedia(video) && video.kind !== 'image' && { video: { url: video.url, sound } }),
+})
+
 /** Assemble les documents Prismic en contenus du site. */
 export function toSiteContent (documents: AnyDocument[]): SiteContent {
   const single = <Type extends AnyDocument['type']>(type: Type) => {
@@ -59,9 +66,9 @@ export function toSiteContent (documents: AnyDocument[]): SiteContent {
         types: projectCategories.map(({ uid }) => uid),
         background: src(data.home_background),
         foreground: src(data.home_foreground),
-        images: data.gallery.filter(({ image }) => isFilled.image(image)).map(({ image }, index): ProjectImage => ({
-          url: src(image),
-          alt: image.alt || `${name}, illustration ${index + 1} de Marie Morelle`,
+        images: data.gallery.map(visual).filter(({ url, video }) => url || video).map((item, index) => ({
+          ...item,
+          alt: item.alt || `${name}, ${item.video ? 'vidéo' : 'illustration'} ${index + 1} de Marie Morelle`,
         })),
         html: html(data.text),
         metaTitle: data.meta_title ?? '',

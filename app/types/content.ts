@@ -1,7 +1,9 @@
 /** Contenus du site, indépendants de Prismic (voir `utils/prismic-content.ts`). */
+/** Visuel d'un projet. Avec une vidéo, `url` est son image d'attente, vide si elle n'est pas fournie */
 export interface ProjectImage {
   url: string
   alt: string
+  video?: { url: string, sound: boolean }
 }
 
 export interface Project {

@@ -38,7 +38,7 @@ Une publication dans Prismic relance le build par un webhook vers un deploy hook
 | `app/composables/useView.ts` | Transitions : la sortie retient la navigation, puis la page suivante joue son entrée |
 | `app/components/HomeView.vue` | Accueil et pages `/type/:uid` |
 | `app/components/ArticleView.vue` | Mise en page des projets et de la page About |
-| `app/components/ImageSlider.vue` | Carrousel d'un projet |
+| `app/components/ImageSlider.vue` | Carrousel d'un projet : images et vidéos |
 | `app/components/PaintingCanvas.vue` | Image cachée révélée au passage du pointeur : aquarelle (About et 404), ou pinceau sans WebGL 2 |
 | `app/utils/painting/` | Les deux rendus : `watercolor.ts` en WebGL 2, `brush.ts` en canvas 2D (repli sans WebGL 2) |
 | `app/assets/images/about-bubbles.png` | Masque des bulles de l'About, utilisé tant que le champ « Masque des bulles » est vide dans Prismic |

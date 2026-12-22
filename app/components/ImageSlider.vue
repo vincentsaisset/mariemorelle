@@ -21,6 +21,9 @@ const VEIL_GREY = 245 / 255
 const SCROLL_RISE = 0.1
 /** Avance (part du scroll) du coin du bas sur celui du haut */
 const CORNER_LAG = 0.1
+/** Au-delà de ce déplacement (px) ou de cette durée (ms), un appui est un glissement et non un clic */
+const TAP_DISTANCE = 6
+const TAP_DURATION = 300
 
 const root = useTemplateRef<HTMLElement>('root')
 const slides = useTemplateRef<HTMLElement[]>('slides')
@@ -38,6 +41,8 @@ let direction: Direction = 1
 let holding = false
 let goNext = false
 let startX = 0
+let startY = 0
+let pressedAt = 0
 let quads: Quad[] = []
 let settling: gsap.core.Timeline | undefined
 let trigger: HTMLElement | null = null
@@ -50,7 +55,7 @@ let base = 0
 const wrapperOf = (dir: Direction) => root.value!.querySelector<HTMLElement>(dir === 1 ? '.trigger-wrapper.next' : '.trigger-wrapper.previous')!
 const border = () => isBelow('ultraSmall') ? 40 : 60
 const size = () => ({ width: root.value!.offsetWidth, height: root.value!.offsetHeight })
-const imageOf = (index: number) => slides.value![index]!.querySelector('img')!
+const imageOf = (index: number) => slides.value![index]!.querySelector<HTMLElement>('.visual')!
 const moveX = (target: Quad[keyof Quad][], x: number) => gsap.to(target, { x, duration: 0.3, ease: 'power1.out', overwrite: true })
 
 const applyClip = (index: number) => { slides.value![index]!.style.clipPath = toClipPath(quads[index]!) }
@@ -104,6 +109,8 @@ function press (dir: Direction, event: PointerEvent) {
   if (event.button || animated.value || isRevealing() || props.images.length < 2) { return }
   stopScrolling()
   startX = pointer.x
+  startY = pointer.y
+  pressedAt = performance.now()
   goNext = false
   prepare(dir)
   holding = true
@@ -113,6 +120,7 @@ function press (dir: Direction, event: PointerEvent) {
 function release () {
   if (!holding) { return }
   goNext = (startX - pointer.x) * direction >= size().width * THRESHOLD
+  if (isTapOnVideo()) { held.value = !held.value }
   settle()
   emit('released')
 }
@@ -141,6 +149,66 @@ function settle () {
   settling.to(trigger, { ...vars, x: goNext ? -direction * (width - 2 * border()) : 0, y: 0 }, 0)
 }
 
+// Vidéos : seule celle du visuel affiché joue, et seulement quand il est entièrement découvert
+const entered = ref(false)
+const onScreen = ref(true)
+const pageVisible = ref(true)
+/** En pause jusqu'au prochain clic : lecture refusée par le navigateur, ou arrêtée par le visiteur */
+const held = ref(false)
+/** Vidéos illisibles : il ne reste que leur image d'attente */
+const broken = ref<number[]>([])
+let observer: IntersectionObserver | undefined
+
+const videoOf = (index: number) => slides.value?.[index]?.querySelector('video')
+const activeVideo = computed(() => broken.value.includes(active.value) ? undefined : props.images[active.value]?.video)
+const ready = computed(() => entered.value && next.value === null && !!activeVideo.value)
+const playing = computed(() => ready.value && onScreen.value && pageVisible.value && !held.value)
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** La vidéo affichée se charge en entier, ses voisines juste assez pour montrer leur première image */
+function preloadOf (index: number) {
+  if (index === active.value && entered.value) { return 'auto' }
+  return [active.value, wrap(active.value + 1), wrap(active.value - 1)].includes(index) ? 'metadata' : 'none'
+}
+
+/** Sans image d'attente, `#t` force Safari sur iPhone à dessiner la première image */
+const videoSrc = (image: ProjectImage) => image.url ? image.video!.url : `${image.video!.url}#t=0.001`
+
+function play () {
+  const video = videoOf(active.value)
+  if (!video) { return }
+  video.muted = !activeVideo.value?.sound
+  video.play().catch((error: DOMException) => {
+    // Vidéo avec le son, ou iPhone en économie d'énergie : le navigateur attend un clic
+    if (error.name === 'NotAllowedError' && playing.value && video === videoOf(active.value)) { held.value = true }
+  })
+}
+
+/** Dans le clic lui-même : sur iPhone, une lecture lancée plus tard serait refusée */
+function togglePlay () {
+  held.value = !held.value
+  if (playing.value) { play() }
+}
+
+/** Pause venue du système : appel entrant, casque débranché… */
+function onPause (index: number) {
+  if (index === active.value && playing.value && videoOf(index)!.paused) { held.value = true }
+}
+
+function isTapOnVideo () {
+  const rect = activeVideo.value && videoOf(active.value)?.getBoundingClientRect()
+  return !!rect && performance.now() - pressedAt < TAP_DURATION
+    && Math.hypot(pointer.x - startX, pointer.y - startY) < TAP_DISTANCE
+    && pointer.x >= rect.left && pointer.x <= rect.right && pointer.y >= rect.top && pointer.y <= rect.bottom
+}
+
+const onVisibility = () => { pageVisible.value = !document.hidden }
+
+watch([playing, active], ([shouldPlay, index], [, previous]) => {
+  if (index !== previous) { videoOf(previous)?.pause() }
+  if (shouldPlay) { play() } else { videoOf(index)?.pause() }
+})
+
 /** Changement direct, au clavier */
 function go (dir: Direction) {
   if (animated.value || holding || isRevealing() || props.images.length < 2) { return }
@@ -168,6 +236,7 @@ function apply () {
   const wrapper = wrapperOf(direction)
   gsap.killTweensOf(trigger)
   active.value = next.value!
+  held.value = reducedMotion()
   gsap.set(trigger, { x: 0, y: 0 })
   gsap.fromTo(wrapper, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'power1.out' })
   finish()
@@ -346,6 +415,12 @@ function onResize () {
 
 onMounted(() => {
   resetClips()
+  held.value = reducedMotion()
+  onVisibility()
+  document.addEventListener('visibilitychange', onVisibility)
+  // Sur mobile, le visuel sort de l'écran quand on descend lire le texte
+  observer = new IntersectionObserver((entries) => { onScreen.value = entries.at(-1)!.isIntersecting })
+  observer.observe(root.value!)
   gsap.ticker.add(render)
   window.addEventListener('pointerup', release)
   window.addEventListener('pointercancel', release)
@@ -354,6 +429,9 @@ onMounted(() => {
 })
 
 function stop () {
+  entered.value = false
+  observer?.disconnect()
+  document.removeEventListener('visibilitychange', onVisibility)
   settling?.kill()
   gsap.ticker.remove(render)
   window.removeEventListener('pointerup', release)
@@ -363,21 +441,53 @@ function stop () {
 }
 onBeforeUnmount(stop)
 
-defineExpose({ stop, onWheel, preload: () => { loadAll.value = true } })
+defineExpose({
+  stop,
+  onWheel,
+  /** Page entrée : charge les autres images et lance la vidéo */
+  start: () => {
+    loadAll.value = true
+    entered.value = true
+  },
+})
 </script>
 
 <template>
   <div ref="root" class="slider" :class="{ pressed, animated }" role="group" aria-roledescription="carrousel">
     <div
       v-for="(image, index) in images"
-      :key="image.url"
+      :key="image.video?.url ?? image.url"
       ref="slides"
       class="slide"
       :class="{ active: index === active, next: index === next }"
       :aria-hidden="index !== active"
     >
-      <img :src="shouldLoad(index) ? image.url : undefined" :alt="image.alt" draggable="false">
+      <video
+        v-if="image.video"
+        class="visual"
+        :src="videoSrc(image)"
+        :poster="(shouldLoad(index) && image.url) || undefined"
+        :preload="preloadOf(index)"
+        :aria-label="image.alt"
+        :muted="!image.video.sound"
+        loop
+        playsinline
+        disablepictureinpicture
+        @pause="onPause(index)"
+        @error="broken.push(index)"
+      />
+      <img v-else class="visual" :src="shouldLoad(index) ? image.url : undefined" :alt="image.alt" draggable="false">
     </div>
+
+    <button
+      v-if="activeVideo"
+      type="button"
+      class="play"
+      :class="{ shown: ready && held, paused: held }"
+      :aria-label="held ? 'Lire la vidéo' : 'Mettre la vidéo en pause'"
+      @pointerdown.stop
+      @click="togglePlay"
+    />
 
     <template v-if="images.length > 1">
       <p class="pagination" aria-live="polite"><span class="current">{{ active + 1 }}</span> / {{ images.length }}</p>
@@ -433,14 +543,68 @@ defineExpose({ stop, onWheel, preload: () => { loadAll.value = true } })
   z-index: 1;
 }
 
-.slide img {
+.visual {
+  display: block;
   width: min(100% - 120px, 800px);
   height: min(100% - 120px, 800px);
   object-fit: contain;
 }
 
-.slide img:not([src]) {
+img.visual:not([src]) {
   visibility: hidden;
+}
+
+/* Invisible pendant la lecture, sauf au clavier : le visuel se glisse alors comme une image */
+.play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 6;
+  width: 80px;
+  height: 80px;
+  margin: -40px 0 0 -40px;
+  border-radius: 50%;
+  background: var(--grey);
+  opacity: 0;
+  pointer-events: none;
+  touch-action: manipulation !important;
+  transition: opacity 0.3s var(--ease-out-quad), scale 0.3s var(--ease-out-quad);
+}
+
+.play.shown,
+.play:focus-visible {
+  opacity: 1;
+}
+
+.play.shown {
+  pointer-events: auto;
+}
+
+.pressed .play {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Deux barres (pause), ou un triangle décalé pour paraître centré (lecture) */
+.play::before {
+  position: absolute;
+  inset: 32px 33px;
+  border: solid var(--black);
+  border-width: 0 4px;
+  content: '';
+}
+
+.play.paused::before {
+  inset: 31px 30px 31px 34px;
+  border: 0;
+  background: var(--black);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+@media (hover: hover) {
+  .play:hover {
+    scale: 1.1;
+  }
 }
 
 .pagination {
@@ -612,7 +776,7 @@ defineExpose({ stop, onWheel, preload: () => { loadAll.value = true } })
 }
 
 @media only screen and (max-width: 690px) {
-  .slide img {
+  .visual {
     width: min(100% - 80px, 800px);
     height: min(100% - 80px, 800px);
   }

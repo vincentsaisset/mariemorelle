@@ -45,15 +45,31 @@
       "gallery": {
         "type": "Group",
         "config": {
-          "label": "Images du projet",
+          "label": "Visuels du projet",
           "repeat": true,
           "fields": {
             "image": {
               "type": "Image",
               "config": {
-                "label": "Image",
+                "label": "Image (ou image d'attente de la vidéo)",
                 "constraint": {},
                 "thumbnails": []
+              }
+            },
+            "video": {
+              "type": "Link",
+              "config": {
+                "label": "Vidéo (facultatif, MP4)",
+                "select": "media"
+              }
+            },
+            "video_sound": {
+              "type": "Boolean",
+              "config": {
+                "label": "Son de la vidéo",
+                "placeholder_false": "Sans le son",
+                "placeholder_true": "Avec le son",
+                "default_value": false
               }
             }
           }
