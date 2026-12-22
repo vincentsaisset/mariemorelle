@@ -243,12 +243,12 @@ defineExpose({
   background-size: calc(100% - 1.15em) 1px;
 }
 
-/* Icône des liens externes. En `inline` et avec un gluon de mots (U+2060) : elle ne passe jamais seule à la ligne */
+/* Icône des liens externes. En `inline` et avec un gluon de mots (U+2060) : elle ne passe jamais seule à la ligne.
+   Pas de `mask` : Safari le dessine mal sur un élément `inline` */
 .content :deep(a[target='_blank']::after) {
   margin-right: 0.15em;
   padding-left: 1em;
-  background: currentcolor;
-  mask: url('~/assets/images/external-link.svg') 100% 50% / 0.7em 0.7em no-repeat;
+  background: url('~/assets/images/external-link.svg') 100% 50% / 0.7em 0.7em no-repeat;
   content: '\2060';
 }
 
