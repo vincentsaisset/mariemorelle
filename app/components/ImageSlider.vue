@@ -18,7 +18,7 @@ const VEIL_OPACITY = 0.6
 /** Luminosité (0 à 1) d'un fond blanc sous le voile : le gris du panneau de texte, `--grey` */
 const VEIL_GREY = 245 / 255
 /** Hauteur (part de l'écran) dont la flèche monte au milieu du trajet, au scroll */
-const SCROLL_RISE = 0.2
+const SCROLL_RISE = 0.1
 /** Avance (part du scroll) du coin du bas sur celui du haut */
 const CORNER_LAG = 0.1
 
