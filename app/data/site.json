@@ -1,0 +1,376 @@
+{
+  "settings": {
+    "siteName": "Marie Morelle",
+    "email": "morelle.marie@gmail.com",
+    "facebook": "https://www.facebook.com/marie.morelle/",
+    "instagram": "https://www.instagram.com/_mariemorelle_/",
+    "ogImage": "/media/facebook-about.jpg"
+  },
+  "home": {
+    "metaTitle": "Marie Morelle | Illustratrice",
+    "metaDescription": "Marie Morelle, illustratrice parisienne.",
+    "ogDescription": "Marie Morelle est une illustratrice de presse et bande-dessinée basée à Paris."
+  },
+  "types": [
+    {
+      "uid": "illustration",
+      "name": "Illustration"
+    },
+    {
+      "uid": "editorial",
+      "name": "Editorial"
+    }
+  ],
+  "projects": [
+    {
+      "uid": "chez-moix",
+      "name": "28 Minutes - ARTE",
+      "tags": [
+        "TV",
+        "Live",
+        "Editorial"
+      ],
+      "types": [
+        "tv",
+        "live",
+        "editorial"
+      ],
+      "background": "/media/template-home-28min-background3.png",
+      "foreground": "/media/template-home-28min-foreground3.png",
+      "images": [
+        {
+          "url": "/media/2.jpg",
+          "alt": "28 Minutes - ARTE, illustration 1 de Marie Morelle"
+        },
+        {
+          "url": "/media/4.jpg",
+          "alt": "28 Minutes - ARTE, illustration 2 de Marie Morelle"
+        },
+        {
+          "url": "/media/photo-28-min.png",
+          "alt": "28 Minutes - ARTE, illustration 3 de Marie Morelle"
+        },
+        {
+          "url": "/media/3.jpg",
+          "alt": "28 Minutes - ARTE, illustration 4 de Marie Morelle"
+        },
+        {
+          "url": "/media/1.jpg",
+          "alt": "28 Minutes - ARTE, illustration 5 de Marie Morelle"
+        },
+        {
+          "url": "/media/6.jpg",
+          "alt": "28 Minutes - ARTE, illustration 6 de Marie Morelle"
+        },
+        {
+          "url": "/media/photo-28-min-2.png",
+          "alt": "28 Minutes - ARTE, illustration 7 de Marie Morelle"
+        },
+        {
+          "url": "/media/7.jpg",
+          "alt": "28 Minutes - ARTE, illustration 8 de Marie Morelle"
+        },
+        {
+          "url": "/media/5.jpg",
+          "alt": "28 Minutes - ARTE, illustration 9 de Marie Morelle"
+        }
+      ],
+      "html": "<p>Depuis 2025, je squatte le direct avec mes crayons.<br />\nJ&rsquo;y concocte mon cocktail favori hérité de mes années londoniennes : un trait faussement naïf, un goût prononcé pour l’absurde <a target=\"_blank\" rel=\"noopener\" href=\"https://www.instagram.com/p/DZx84vpAG5F/?img_index=1\">et une bonne dose d&rsquo;humour noir</a> !<br />\nFace à la dureté du monde, je refuse d&rsquo;ajouter du pathos à notre quotidien déjà suffisamment dur… Je préfère y répondre par le décalage et la légèreté.</p>",
+      "description": "Depuis 2025, je squatte le direct avec mes crayons. J’y concocte mon cocktail favori hérité de mes années londoniennes : un trait faussement naïf, un goût prononcé pour l’absurde et une bonne dose d’humour noir ! Face à la dureté du monde, je refuse d’ajouter du pathos à notre quotidien déjà suffisamment dur… Je préfère …",
+      "ogImage": "/media/facebook-about.jpg"
+    },
+    {
+      "uid": "causette",
+      "name": "Causette",
+      "tags": [
+        "Editorial"
+      ],
+      "types": [
+        "editorial"
+      ],
+      "background": "/media/template-home-Causette-background-new-3.png",
+      "foreground": "/media/template-home-Causette-foreground-new-2.png",
+      "images": [
+        {
+          "url": "/media/template-projets-CAUSETTE-art-pour-sensibiliser-au-cataclysme-ecologique.jpg",
+          "alt": "Causette, illustration 1 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-CAUSETTE-sexualite.jpg",
+          "alt": "Causette, illustration 2 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-CAUSETTE-histoire-du-feminisme-tiny.jpg",
+          "alt": "Causette, illustration 3 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-CAUSETTE-journee-de-l-homme.jpg",
+          "alt": "Causette, illustration 4 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-CAUSETTE-fete-des-peres-tiny.jpg",
+          "alt": "Causette, illustration 5 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-CAUSETTE-fils-du-facteur.jpg",
+          "alt": "Causette, illustration 6 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-CAUSETTE-le-menage-a-trois-tiny.jpg",
+          "alt": "Causette, illustration 7 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-CAUSETTE-cest-riche-en-fer-tiny.jpg",
+          "alt": "Causette, illustration 8 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-CAUSETTE-sex-toys-tiny.jpg",
+          "alt": "Causette, illustration 9 de Marie Morelle"
+        }
+      ],
+      "html": "<p>Illustrations réalisées pour le magazine féministe <a target=\"_blank\" rel=\"noopener\" href=\"https://www.causette.fr\"><strong>Causette</strong></a>.<br />\nCelle de la fête des pères est passée<br />\nsur <a target=\"_blank\" rel=\"noopener\" href=\"https://www.instagram.com/p/BkGc8fWDbzK/?taken-by=patatepouff\">France 2</a> !</p>",
+      "description": "Illustrations réalisées pour le magazine féministe Causette. Celle de la fête des pères est passée sur France 2 !",
+      "ogImage": "/media/facebook-causette.jpg"
+    },
+    {
+      "uid": "le-monde",
+      "name": "Le Monde",
+      "tags": [
+        "Editorial"
+      ],
+      "types": [
+        "editorial"
+      ],
+      "background": "/media/template-home-Le-Monde-background.png",
+      "foreground": "/media/template-home-Le-Monde-foreground.png",
+      "images": [
+        {
+          "url": "/media/template-projets-LE-MONDE-affaire-Mazan-pas-tous-les-hommes.jpg",
+          "alt": "Le Monde, illustration 1 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-LE-MONDE-covid-19-bientot-100000-morts-en-france.jpg",
+          "alt": "Le Monde, illustration 2 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-LE-MONDE-lEcosse-a-vot.jpg",
+          "alt": "Le Monde, illustration 3 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-LE-MONDE-vous-n-auriez-pas-un-petit-vote-sil-vous-plait.jpg",
+          "alt": "Le Monde, illustration 4 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-LE-MONDE-j-ai-gagne.jpg",
+          "alt": "Le Monde, illustration 5 de Marie Morelle"
+        }
+      ],
+      "html": "<p>Dessins publiés en Une<br />\ndu quotidien national <a target=\"_blank\" rel=\"noopener\" href=\"https://www.lemonde.fr/idees/article/2021/05/11/l-ecosse-a-vote-par-marie-morelle-france_6079876_3232.html\">Le Monde</a>.</p>",
+      "description": "Dessins publiés en Une du quotidien national Le Monde.",
+      "ogImage": "/media/facebook-about.jpg"
+    },
+    {
+      "uid": "sine-madame",
+      "name": "Siné Mensuel",
+      "tags": [
+        "Editorial"
+      ],
+      "types": [
+        "editorial"
+      ],
+      "background": "/media/template-home-sine-mensuel-background-2.png",
+      "foreground": "/media/template-home-sine-mensuel-foreground-2.png",
+      "images": [
+        {
+          "url": "/media/template-projets-SINE-MENSUEL-exception-culturelle.jpg",
+          "alt": "Siné Mensuel, illustration 1 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-SINE-MENSUEL-jeu-d-ete.jpg",
+          "alt": "Siné Mensuel, illustration 2 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-SINE-MADAME-enseignants.jpg",
+          "alt": "Siné Mensuel, illustration 3 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-SINE-MADAME-protegeons-les-citoyens-2.jpg",
+          "alt": "Siné Mensuel, illustration 4 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-SINE-MENSUEL-strip-le-bon-vieux-temps.jpg",
+          "alt": "Siné Mensuel, illustration 5 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-SINE-MENSUEL-le-gouvernement-fait-un-geste.jpg",
+          "alt": "Siné Mensuel, illustration 6 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-persos-paris-est-une-bamboche.jpg",
+          "alt": "Siné Mensuel, illustration 7 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-SINE-MENSUEL-strip-fminicides.jpg",
+          "alt": "Siné Mensuel, illustration 8 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-SINE-MENSUEL-monseigneur-Macron.jpg",
+          "alt": "Siné Mensuel, illustration 9 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-SINE-MENSUEL-ouaf.jpg",
+          "alt": "Siné Mensuel, illustration 10 de Marie Morelle"
+        }
+      ],
+      "html": "<p>Dessins publiés dans le journal<br />\nsatirique <a target=\"_blank\" rel=\"noopener\" href=\"https://www.sinemensuel.com\">Siné Mensuel</a>.</p>",
+      "description": "Dessins publiés dans le journal satirique Siné Mensuel.",
+      "ogImage": "/media/facebook-about.jpg"
+    },
+    {
+      "uid": "elle",
+      "name": "ELLE",
+      "tags": [
+        "Illustration",
+        "Book",
+        "Editorial"
+      ],
+      "types": [
+        "illustration",
+        "book",
+        "editorial"
+      ],
+      "background": "/media/template-home-ELLE-background2.png",
+      "foreground": "/media/template-home-ELLE-foreground4.png",
+      "images": [
+        {
+          "url": "/media/template-projets-ELLE-rentrer-dans-la-moule-V02.jpg",
+          "alt": "ELLE, illustration 1 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-ELLE-autre-homme.jpg",
+          "alt": "ELLE, illustration 2 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-ELLE-Cocon-Chanel-tiny.jpg",
+          "alt": "ELLE, illustration 3 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-ELLE-regime-tiny.jpg",
+          "alt": "ELLE, illustration 4 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-ELLE-ca-manquait-un-peu-d-espace-chez-moi-V02.jpg",
+          "alt": "ELLE, illustration 5 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-ELLE-se-mettre-au-zero-dechet.jpg",
+          "alt": "ELLE, illustration 6 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-ELLE-realite-virtuelle-V02.jpg",
+          "alt": "ELLE, illustration 7 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-ELLE-plusieurs-masculinites.jpg",
+          "alt": "ELLE, illustration 8 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-ELLE-procrastination.jpg",
+          "alt": "ELLE, illustration 9 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-ELLE-ouverture-d-esprit.jpg",
+          "alt": "ELLE, illustration 10 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-ELLE-book-cover-V02.jpg",
+          "alt": "ELLE, illustration 11 de Marie Morelle"
+        }
+      ],
+      "html": "<p>Illustrations de presse dans le magazine<br />\n<a target=\"_blank\" rel=\"noopener\" href=\"https://www.elle.be/fr/\">ELLE Belgique</a> pour le dossier principal<br />\net les « Psycho-rigolo » d&rsquo;<a target=\"_blank\" rel=\"noopener\" href=\"https://www.elle.be/fr/237124-ah-si-jetais-un-homme.html\">Élisabeth Clauss</a>.</p>\n<p>Réalisation de 60 illustrations pour le livre<br />\n<a target=\"_blank\" rel=\"noopener\" href=\"https://www.elle.be/fr/110065-trop-fauchee-pour-mhabiller-bon-marche-le-petit-guide-du-shopping-mode.html\"><em>Trop fauchée pour m&rsquo;habiller bon marché</em></a><br />\nde <a target=\"_blank\" rel=\"noopener\" href=\"https://www.elle.be/fr/author/marie\">Marie Guérin</a>, Rédactrice en Chef<br />\ndu ELLE Belgique.</p>",
+      "description": "Illustrations de presse dans le magazine ELLE Belgique pour le dossier principal et les « Psycho-rigolo » d’Élisabeth Clauss. Réalisation de 60 illustrations pour le livre Trop fauchée pour m’habiller bon marché de Marie Guérin, Rédactrice en Chef du ELLE Belgique.",
+      "ogImage": "/media/facebook-elle-belgique.jpg"
+    },
+    {
+      "uid": "sarbacane",
+      "name": "Sarbacane",
+      "tags": [
+        "Illustration",
+        "Book"
+      ],
+      "types": [
+        "illustration",
+        "book"
+      ],
+      "background": "/media/template-home-Sarbacane-background.png",
+      "foreground": "/media/template-home-Sarbacane-foreground.png",
+      "images": [
+        {
+          "url": "/media/template-projets-Sarbacane-Mardy-et-Ozgo-10.png",
+          "alt": "Sarbacane, illustration 1 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-Sarbacane-22.png",
+          "alt": "Sarbacane, illustration 2 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-Sarbacane-Mardy-et-Ozgo-5.png",
+          "alt": "Sarbacane, illustration 3 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-Sarbacane-Mardy-et-Ozgo-24.png",
+          "alt": "Sarbacane, illustration 4 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-Sarbacane-Mardy-et-Ozgo-3.png",
+          "alt": "Sarbacane, illustration 5 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-Sarbacane-Mardy-et-Ozgo-2.png",
+          "alt": "Sarbacane, illustration 6 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-Sarbacane-Mardy-et-Ozgo-17.png",
+          "alt": "Sarbacane, illustration 7 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-Sarbacane-15.png",
+          "alt": "Sarbacane, illustration 8 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-Sarbacane-38.png",
+          "alt": "Sarbacane, illustration 9 de Marie Morelle"
+        },
+        {
+          "url": "/media/template-projets-Sarbacane-23.png",
+          "alt": "Sarbacane, illustration 10 de Marie Morelle"
+        }
+      ],
+      "html": "<p>Illustrations extraites des livres jeunesse<br />\n<a target=\"_blank\" rel=\"noopener\" href=\"https://editions-sarbacane.com/romans/mardy-et-ozgo\">« Mardy &amp; Ozgo : le monde d&rsquo;en dessous »</a> de Marie Lenne-Fouquet et <a target=\"_blank\" rel=\"noopener\" href=\"https://editions-sarbacane.com/romans/catch-tournevis-et-lutins-robots\">« Catch, tournevis et lutins-robots »</a> de H. Lenoir aux éditions <a target=\"_blank\" rel=\"noopener\" href=\"https://editions-sarbacane.com\">Sarbacane</a>.</p>",
+      "description": "Illustrations extraites des livres jeunesse « Mardy & Ozgo : le monde d’en dessous » de Marie Lenne-Fouquet et « Catch, tournevis et lutins-robots » de H. Lenoir aux éditions Sarbacane.",
+      "ogImage": "/media/facebook-about.jpg"
+    }
+  ],
+  "about": {
+    "title": "Marie Morelle",
+    "subtitle": "Cartoonist - Illustrator",
+    "html": "<p>Marie Morelle est née à Paris, et vit à Lyon.</p>\n<p>Diplômée en illustration du <a href=\"https://www.arts.ac.uk/colleges/camberwell-college-of-arts\" target=\"_blank\" rel=\"noopener\">Camberwell College of Arts</a>, <a href=\"https://www.arts.ac.uk\" target=\"_blank\" rel=\"noopener\">University of the Arts London</a>, elle développe aux côtés de ses « fellow Brits » son goût pour l&rsquo;humour absurde et l&rsquo;autodérision.</p>\n<p>Elle partage son temps entre la presse et l’édition, en collaborant avec le <a href=\"https://www.instagram.com/p/DZx84vpAG5F/?img_index=1\" target=\"_blank\" rel=\"noopener\">28 minutes de Arte</a>, <a href=\"https://www.instagram.com/_mariemorelle_/p/DAjll1IADqM/\" target=\"_blank\" rel=\"noopener\">Le Monde</a>, <a href=\"https://www.instagram.com/p/C9Se1lgC4zJ/\" target=\"_blank\" rel=\"noopener\">La Revue Dessinée</a>, <a href=\"https://editions-sarbacane.com/auteurs/marie-morelle\" target=\"_blank\" rel=\"noopener\">Sarbacane</a>, <a href=\"https://www.actes-sud.fr/contributeurs/marie-morelle\" target=\"_blank\" rel=\"noopener\">Actes Sud</a>, Robert Laffont&#8230;</p>\n<p>Finaliste du <a href=\"https://www.facebook.com/photo.php?fbid=10162785278825405&amp;set=pb.536715404.-2207520000&amp;type=3\" target=\"_blank\" rel=\"noopener\">Women Cartoonists International Award</a> 2019.</p>\n<p><em>Site conçu &amp; développé par <a href=\"http://vincentsaisset.com\" target=\"_blank\" rel=\"noopener\">Vincent Saïsset</a>.</em></p>",
+    "visible": [
+      "/media/about-visible-2000x2000.jpg",
+      "/media/about-visible-1380x1380.jpg",
+      "/media/about-visible-800x800.jpg"
+    ],
+    "hidden": [
+      "/media/about-hidden-2000x2000.jpg",
+      "/media/about-hidden-1380x1380.jpg",
+      "/media/about-hidden-800x800.jpg"
+    ]
+  },
+  "notFound": {
+    "hidden": [
+      "/media/ghost-2000x2000.jpg",
+      "/media/ghost-2000x2000.jpg",
+      "/media/ghost-1600x1600.jpg"
+    ]
+  }
+}
