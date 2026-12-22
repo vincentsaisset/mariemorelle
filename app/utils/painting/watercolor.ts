@@ -52,7 +52,7 @@ float fbm (vec2 p) {
 }
 `
 
-/** Ce que l'image cachée ajoute à l'image visible : blanc là où les deux sont identiques. */
+/** Ce que l'image cachée ajoute à l'image visible, ou au papier blanc : blanc là où les deux sont identiques. */
 const PIGMENT = `${COMMON}
 uniform sampler2D hiddenImage;
 uniform sampler2D visibleImage;
@@ -385,13 +385,17 @@ export function createWatercolor (canvas: HTMLCanvasElement): PaintRenderer | nu
     },
     async setImages (hiddenSrc, visibleSrc, maskSrc) {
       const id = ++request
-      const [hidden, visible, maskImage] = await Promise.all([loadImage(hiddenSrc), loadImage(visibleSrc ?? hiddenSrc), maskSrc ? loadImage(maskSrc) : null]).catch(() => [])
-      if (!hidden || !visible || disposed || id !== request || gl.isContextLost()) { return }
+      const [hidden, visible, maskImage] = await Promise.all([loadImage(hiddenSrc), visibleSrc ? loadImage(visibleSrc) : null, maskSrc ? loadImage(maskSrc) : null]).catch(() => [])
+      if (!hidden || disposed || id !== request || gl.isContextLost()) { return }
       const { naturalWidth: width, naturalHeight: height } = hidden
       const sources = [hidden, visible].map((image, unit) => {
         gl.activeTexture(gl.TEXTURE0 + unit)
         const texture = createTexture()
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image)
+        if (image) {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image)
+        } else {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]))
+        }
         return texture
       })
       gl.activeTexture(gl.TEXTURE2)

@@ -43,7 +43,7 @@ test('les catégories absentes du menu ont aussi leur page', async ({ page }) =>
 
 test('une adresse inconnue affiche la 404, qui ramène à l’accueil', async ({ page }) => {
   await page.goto('/inconnue')
-  await page.getByText('Retour au site').click()
+  await page.getByRole('link', { name: 'Retour au site' }).click()
   await expect(page.locator('.home')).toBeVisible({ timeout: 10_000 })
   await settled(page)
 })

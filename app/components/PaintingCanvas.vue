@@ -11,7 +11,7 @@ const props = withDefaults(defineProps<{
   visible?: ResponsiveImage
   hidden: ResponsiveImage
   alt?: string
-  /** `watercolor` demande une image visible et WebGL 2, sinon le pinceau prend le relais */
+  /** `watercolor` demande WebGL 2, sinon le pinceau prend le relais. Sans image visible, il peint sur du blanc */
   effect?: 'brush' | 'watercolor'
   /**
    * Zones où l'aquarelle peut apparaître, cadrées comme l'image visible.
@@ -69,7 +69,7 @@ const render = (time: number) => renderer.render(time)
 let target: HTMLElement | Window
 
 onMounted(() => {
-  const painted = props.effect === 'watercolor' && props.visible ? createWatercolor(canvas.value!) : null
+  const painted = props.effect === 'watercolor' ? createWatercolor(canvas.value!) : null
   watercolor.value = !!painted
   renderer = painted ?? createBrush(canvas.value!, props.zoom)
   resize()

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import fourUrl from '~/assets/images/404-four.png'
+import zeroUrl from '~/assets/images/404-zero.png'
 import PaintingCanvas from '~/components/PaintingCanvas.vue'
 import { gsap } from '~/utils/gsap'
 import { clamp } from '~/utils/geometry'
@@ -23,7 +25,8 @@ const digits = [
   { name: 'four', x: 240, offset: 20 },
 ]
 let ready = false
-let leaving = false
+/** Le libellé garde son état de survol sous le rideau */
+const leaving = ref(false)
 let time = 0
 let force = 0
 
@@ -51,8 +54,8 @@ function render (_: number, delta: number) {
 
 /** Un rideau rond part du pointeur, puis l'accueil s'ouvre */
 async function backHome () {
-  if (leaving) { return }
-  leaving = true
+  if (leaving.value) { return }
+  leaving.value = true
   painting.value?.stop()
   const { x, y } = pointer
   const size = 2 * Math.hypot(Math.max(window.innerWidth - x, x), Math.max(window.innerHeight - y, y))
@@ -65,9 +68,18 @@ async function backHome () {
   await clearError({ redirect: '/' })
 }
 
-onMounted(() => {
+const preload = (src: string) => {
+  const image = new Image()
+  image.src = src
+  return image.decode().catch(() => {})
+}
+
+onMounted(async () => {
   document.documentElement.classList.remove('intro-loading', 'page-transitioning')
   gsap.ticker.add(render)
+  // Sans leurs dessins, les chiffres apparaîtraient d'un coup en cours d'animation
+  await Promise.all([fourUrl, zeroUrl].map(preload))
+  if (!root.value) { return }
   gsap.timeline({ onComplete: () => { ready = true; painting.value?.start() } })
     .fromTo(elements('.sprite'), { y: 200 }, { y: 0, duration: 0.7, ease: 'back.out', stagger: 0.2 })
     .to(link.value, { opacity: 1, duration: 0.3, ease: 'power1.out' }, '-=0.3')
@@ -80,14 +92,19 @@ onBeforeUnmount(() => gsap.ticker.remove(render))
     <main ref="root" class="not-found">
       <h1 class="visually-hidden">Page non trouvée</h1>
       <div class="painting-area">
-        <PaintingCanvas ref="painting" :hidden="notFound.hidden" :zoom="0.75" global />
+        <PaintingCanvas ref="painting" :hidden="notFound.hidden" effect="watercolor" :zoom="0.75" global />
         <div class="digits" aria-hidden="true">
           <div v-for="(digit, i) in digits" :key="i" class="digit" :style="{ left: `${digit.x}px` }">
             <div class="sprite" :class="digit.name" />
           </div>
         </div>
       </div>
-      <a ref="link" href="/" class="back" @click.prevent="backHome"><span>Retour au site</span></a>
+      <a ref="link" href="/" class="back" :class="{ leaving }" @click.prevent="backHome">
+        <span class="label">
+          <span class="base">Retour au site</span>
+          <span class="hover" aria-hidden="true">Retour au site</span>
+        </span>
+      </a>
       <div ref="curtain" class="curtain" aria-hidden="true"><span /><span /></div>
     </main>
     <AppCursor />
@@ -135,6 +152,8 @@ onBeforeUnmount(() => gsap.ticker.remove(render))
   width: 150px;
   height: 200px;
   background-size: 900px 1000px;
+  /* Sous le bord du masque, jusqu'à l'animation d'arrivée */
+  transform: translateY(200px);
 }
 
 .four { background-image: url('~/assets/images/404-four.png'); }
@@ -149,17 +168,48 @@ onBeforeUnmount(() => gsap.ticker.remove(render))
   overflow: hidden;
   border-radius: 50%;
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 400;
+  line-height: 1.5;
   opacity: 0;
   translate: -50% -50%;
 }
 
-.back span {
+.label {
   position: absolute;
   top: 69%;
   left: 50%;
   white-space: nowrap;
+  text-align: center;
+  /* Le libellé gras est plus large que le maigre : on ne masque que verticalement */
+  overflow-x: visible;
+  overflow-y: clip;
   translate: -50% -50%;
+}
+
+.base,
+.hover {
+  display: block;
+  transition: transform 0.5s var(--ease-out-quint);
+}
+
+.hover {
+  position: absolute;
+  top: -100%;
+  right: -20px;
+  left: -20px;
+  font-weight: 700;
+}
+
+.leaving .base,
+.leaving .hover {
+  transform: translateY(100%);
+}
+
+@media (hover: hover) {
+  .back:hover .base,
+  .back:hover .hover {
+    transform: translateY(100%);
+  }
 }
 
 .curtain span {
