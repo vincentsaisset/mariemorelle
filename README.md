@@ -16,7 +16,9 @@ npm run test:e2e   # teste le site généré
 
 ## Mise en ligne
 
-Cloudflare Pages publie la branche `deploy-production` à chaque push.
+Cloudflare Pages publie la branche `deploy-production` à chaque mise à jour.
+
+Les push directs y sont interdits : ouvrir une pull request de `main` vers `deploy-production`, puis la fusionner avec « Create a merge commit ». Un squash ou un rebase ferait diverger les deux branches.
 
 | Réglage | Valeur |
 |---|---|
