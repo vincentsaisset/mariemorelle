@@ -41,6 +41,7 @@ export interface SiteContent {
   /** Toutes les catégories : une page `/type/:uid` chacune */
   types: Category[]
   projects: Project[]
-  about: { title: string, subtitle: string, html: string, visible: ResponsiveImage, hidden: ResponsiveImage } & PageMeta | null
+  /** `mask` limite l'aquarelle aux bulles, vide tant qu'il n'est pas fourni */
+  about: { title: string, subtitle: string, html: string, visible: ResponsiveImage, hidden: ResponsiveImage, mask: string } & PageMeta | null
   notFound: { hidden: ResponsiveImage }
 }

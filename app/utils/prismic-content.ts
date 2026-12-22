@@ -75,6 +75,8 @@ export function toSiteContent (documents: AnyDocument[]): SiteContent {
       html: html(about.text),
       visible: responsive(about.portrait),
       hidden: responsive(about.portrait_hidden),
+      // En PNG : une compression avec perte ferait baver les bords du masque
+      mask: asImageSrc(about.portrait_mask, { w: 1000, fm: 'png', auto: undefined }) ?? '',
       ...meta(about),
     } : null,
     notFound: { hidden: responsive(settings.not_found_image, [2000, 2000, 1600]) },

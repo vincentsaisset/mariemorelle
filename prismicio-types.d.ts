@@ -103,7 +103,18 @@ interface AboutDocumentData {
 	 * - **Tab**: About
 	 * - **Documentation**: https://prismic.io/docs/fields/image
 	 */
-	portrait_hidden: prismic.ImageField<never>;/**
+	portrait_hidden: prismic.ImageField<never>;
+	
+	/**
+	 * Masque des bulles (PNG cadré comme le portrait : bulles en blanc, reste en noir) field in *About*
+	 *
+	 * - **Field Type**: Image
+	 * - **Placeholder**: *None*
+	 * - **API ID Path**: about.portrait_mask
+	 * - **Tab**: About
+	 * - **Documentation**: https://prismic.io/docs/fields/image
+	 */
+	portrait_mask: prismic.ImageField<never>;/**
 	 * Titre (SEO) field in *About*
 	 *
 	 * - **Field Type**: Text

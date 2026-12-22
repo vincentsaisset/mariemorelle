@@ -61,14 +61,24 @@ void main () {
   color = vec4(min(added, 1.0), 1.0);
 }`
 
-/** Les couleurs d'un seul groupe du masque, pour que leur flou ignore les bulles voisines. */
-const WASH = `${COMMON}
-uniform sampler2D pigmentImage;
+/** Les trois groupes du masque. Le blanc et les gris comptent comme du rouge, le transparent comme du noir. */
+const MASK = `
 uniform sampler2D maskImage;
+vec3 maskAt (vec2 at) {
+  vec4 texel = texture(maskImage, at);
+  vec3 groups = texel.rgb * texel.a;
+  float grey = min(groups.r, min(groups.g, groups.b));
+  return groups - vec3(0.0, grey, grey);
+}
+`
+
+/** Les couleurs d'un seul groupe du masque, pour que leur flou ignore les bulles voisines. */
+const WASH = `${COMMON}${MASK}
+uniform sampler2D pigmentImage;
 uniform vec3 group;
 uniform float level;
 void main () {
-  float inside = dot(texture(maskImage, uv).rgb, group);
+  float inside = dot(maskAt(uv), group);
   color = vec4(textureLod(pigmentImage, uv, level).rgb * inside, inside);
 }`
 
@@ -123,10 +133,9 @@ void main () {
 }`
 
 /** Un lavis flou et coloré d'abord, qui se condense ensuite en dessin net. */
-const DISPLAY = `${COMMON}
+const DISPLAY = `${COMMON}${MASK}
 uniform sampler2D state;
 uniform sampler2D pigmentImage;
-uniform sampler2D maskImage;
 uniform sampler2DArray washImage;
 uniform vec2 size;
 uniform float unit;
@@ -141,7 +150,7 @@ void main () {
   vec3 cell = texture(state, uv).rgb;
   vec2 point = vec2(uv.x, 1.0 - uv.y) * size;
   vec2 imageUv = (point - size * 0.5) / imageSize + 0.5;
-  vec3 mask = textureLod(maskImage, imageUv, 0.0).rgb;
+  vec3 mask = maskAt(imageUv);
   if (cell.r <= 0.002 || max(mask.r, max(mask.g, mask.b)) <= 0.004) { return; }
   vec2 paper = (point - size * 0.5) / unit;
   float grain = fbm(paper * 0.3);

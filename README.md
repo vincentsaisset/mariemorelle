@@ -24,7 +24,7 @@ npm run test:e2e   # teste le site généré
 | `app/components/ImageSlider.vue` | Carrousel d'un projet |
 | `app/components/PaintingCanvas.vue` | Image cachée révélée au passage du pointeur : aquarelle (About) ou pinceau (404) |
 | `app/utils/painting/` | Les deux rendus : `watercolor.ts` en WebGL 2, `brush.ts` en canvas 2D (404 et repli sans WebGL 2) |
-| `app/assets/images/about-bubbles.png` | Masque des bulles de l'About, à refaire si le portrait change dans Prismic |
+| `app/assets/images/about-bubbles.png` | Masque des bulles de l'About, utilisé tant que le champ « Masque des bulles » est vide dans Prismic |
 | `customtypes/` | Modèles Prismic, envoyés avec `npx prismic@latest push` |
 | `app/plugins/site-content.ts` | Chargement des contenus Prismic, à la génération et en prévisualisation |
 | `app/utils/prismic-content.ts` | Conversion des documents Prismic en contenus du site |

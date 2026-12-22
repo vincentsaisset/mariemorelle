@@ -15,7 +15,7 @@ const props = withDefaults(defineProps<{
   effect?: 'brush' | 'watercolor'
   /**
    * Zones où l'aquarelle peut apparaître, cadrées comme l'image visible.
-   * Rouge, vert et bleu : trois groupes dont les couleurs ne se mélangent pas, à donner à des zones voisines.
+   * Le blanc suffit. Du rouge, du vert et du bleu donnés à des zones voisines évitent que leurs couleurs se mélangent.
    */
   mask?: string
   /** Taille du pinceau, sans effet sur l'aquarelle */

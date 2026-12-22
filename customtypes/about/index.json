@@ -38,6 +38,14 @@
           "constraint": {},
           "thumbnails": []
         }
+      },
+      "portrait_mask": {
+        "type": "Image",
+        "config": {
+          "label": "Masque des bulles (PNG cadré comme le portrait : bulles en blanc, reste en noir)",
+          "constraint": {},
+          "thumbnails": []
+        }
       }
     },
     "SEO": {
