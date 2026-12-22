@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { gsap } from '~/utils/gsap'
 
-const { types } = useSiteContent()
+const { menu } = useSiteContent()
 const route = useRoute()
 const list = useTemplateRef<HTMLElement>('list')
 /** Entrée cliquée : garde son état de survol pendant la transition */
@@ -9,7 +9,7 @@ const clicked = ref<string | null>(null)
 
 const items = computed(() => [
   { label: 'About', path: '/about' },
-  ...types.map(type => ({ label: type.name, path: `/type/${type.uid}` })),
+  ...menu.map(type => ({ label: type.name, path: `/type/${type.uid}` })),
 ].map((item) => {
   const current = route.path.replace(/\/$/, '') === item.path
   // L'entrée active ramène à l'accueil

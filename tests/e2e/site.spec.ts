@@ -10,7 +10,7 @@ test('l’accueil mène à un projet, puis y revient', async ({ page }) => {
   await page.waitForTimeout(500)
   await settled(page)
   await page.locator('.project a').first().click()
-  await expect(page).toHaveURL(/\/projet\/chez-moix$/)
+  await expect(page).toHaveURL(/\/projet\/28-minutes$/)
   await expect(page.locator('h1')).toHaveText('28 Minutes - ARTE')
   await settled(page)
   await page.locator('.menu-trigger').click()
@@ -33,6 +33,11 @@ test('le carrousel boucle au clavier', async ({ page }) => {
 
 test('les types filtrent les projets', async ({ page }) => {
   await page.goto('/type/illustration')
+  await expect(page.locator('.project')).toHaveCount(2)
+})
+
+test('les catégories absentes du menu ont aussi leur page', async ({ page }) => {
+  await page.goto('/type/book')
   await expect(page.locator('.project')).toHaveCount(2)
 })
 

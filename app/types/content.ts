@@ -1,4 +1,4 @@
-/** Contenus du site, indépendants de leur source (JSON local aujourd'hui, Prismic ensuite). */
+/** Contenus du site, indépendants de Prismic (voir `utils/prismic-content.ts`). */
 export interface ProjectImage {
   url: string
   alt: string
@@ -14,6 +14,7 @@ export interface Project {
   foreground: string
   images: ProjectImage[]
   html: string
+  metaTitle: string
   description: string
   ogImage: string
 }
@@ -21,11 +22,25 @@ export interface Project {
 /** Une même image en trois tailles : grand écran, ≤ 1200px, ≤ 400px. */
 export type ResponsiveImage = string[]
 
+export interface PageMeta {
+  metaTitle: string
+  metaDescription: string
+  ogImage: string
+}
+
+export interface Category extends PageMeta {
+  uid: string
+  name: string
+}
+
 export interface SiteContent {
   settings: { siteName: string, email: string, facebook: string, instagram: string, ogImage: string }
-  home: { metaTitle: string, metaDescription: string, ogDescription: string }
-  types: { uid: string, name: string }[]
+  home: PageMeta
+  /** Catégories affichées dans le menu */
+  menu: Category[]
+  /** Toutes les catégories : une page `/type/:uid` chacune */
+  types: Category[]
   projects: Project[]
-  about: { title: string, subtitle: string, html: string, visible: ResponsiveImage, hidden: ResponsiveImage }
+  about: { title: string, subtitle: string, html: string, visible: ResponsiveImage, hidden: ResponsiveImage } & PageMeta | null
   notFound: { hidden: ResponsiveImage }
 }

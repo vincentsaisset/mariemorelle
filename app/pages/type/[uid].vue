@@ -6,7 +6,7 @@ if (!type) {
   throw createError({ statusCode: 404, statusMessage: 'Page non trouvée', fatal: true })
 }
 const typeProjects = projects.filter(project => project.types.includes(type.uid))
-usePageSeo({ title: `Projets ${type.name} | Marie Morelle` })
+usePageSeo({ title: type.metaTitle || `Projets ${type.name} | Marie Morelle`, description: type.metaDescription, image: type.ogImage })
 </script>
 
 <template>

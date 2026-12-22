@@ -18,6 +18,8 @@ export default defineNuxtConfig({
   },
   css: ['~/assets/css/fonts.css', '~/assets/css/main.css'],
   compatibilityDate: '2026-12-01',
-  nitro: { prerender: { crawlLinks: true, failOnError: true, routes: ['/', '/404.html'] } },
+  nitro: { prerender: { crawlLinks: true, failOnError: true, routes: ['/', '/404.html', '/projet/chez-moix'] } },
+  // Ancienne adresse du projet « 28 Minutes - ARTE »
+  routeRules: { '/projet/chez-moix': { redirect: { to: '/projet/28-minutes', statusCode: 301 } } },
   typescript: { strict: true },
 })

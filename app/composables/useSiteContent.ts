@@ -1,5 +1,6 @@
-import site from '~/data/site.json'
 import type { SiteContent } from '~/types/content'
 
-/** Point d'entrée unique des contenus : seul fichier à changer pour passer à Prismic. */
-export const useSiteContent = (): SiteContent => site
+export const SITE_CONTENT_KEY = 'site-content'
+
+/** Contenus du site, chargés depuis Prismic par `plugins/site-content.ts`. */
+export const useSiteContent = (): SiteContent => useNuxtData<SiteContent>(SITE_CONTENT_KEY).data.value!

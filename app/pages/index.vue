@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const { projects, home } = useSiteContent()
-usePageSeo({ title: home.metaTitle, description: home.metaDescription, ogTitle: 'Marie Morelle - Illustratrice', ogDescription: home.ogDescription })
+usePageSeo({ title: home.metaTitle, description: home.metaDescription, image: home.ogImage })
 </script>
 
 <template>

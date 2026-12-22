@@ -8,7 +8,7 @@ const project = projects.find(({ uid }) => uid === route.params.uid)!
 if (!project) {
   throw createError({ statusCode: 404, statusMessage: 'Page non trouvée', fatal: true })
 }
-usePageSeo({ title: `${project.name} | Marie Morelle`, description: project.description, image: project.ogImage })
+usePageSeo({ title: project.metaTitle || `${project.name} | Marie Morelle`, description: project.description, image: project.ogImage })
 
 const article = useTemplateRef<InstanceType<typeof ArticleView>>('article')
 const slider = useTemplateRef<InstanceType<typeof ImageSlider>>('slider')
