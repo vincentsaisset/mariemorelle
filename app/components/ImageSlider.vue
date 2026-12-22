@@ -18,7 +18,7 @@ const VEIL_OPACITY = 0.6
 /** Luminosité (0 à 1) d'un fond blanc sous le voile : le gris du panneau de texte, `--grey` */
 const VEIL_GREY = 245 / 255
 /** Hauteur (part de l'écran) dont la flèche monte au milieu du trajet, au scroll */
-const SCROLL_RISE = 0.2
+const SCROLL_RISE = 0.1
 /** Avance (part du scroll) du coin du bas sur celui du haut */
 const CORNER_LAG = 0.1
 
@@ -413,6 +413,8 @@ defineExpose({ stop, onWheel, preload: () => { loadAll.value = true } })
   position: absolute;
   inset: 0;
   display: grid;
+  /* Sans taille explicite, la rangée prend celle de l'image, qui déborde des fenêtres larges et peu hautes */
+  grid-template: 100% / 100%;
   place-items: center;
   background: var(--white);
   visibility: hidden;
