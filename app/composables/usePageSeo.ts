@@ -7,7 +7,8 @@ interface PageSeo {
 export function usePageSeo (seo: PageSeo) {
   const { settings } = useSiteContent()
   const route = useRoute()
-  const url = `https://www.marie-morelle.com${route.path.replace(/\/?$/, '/')}`
+  // Sans barre finale, comme les adresses servies par Cloudflare
+  const url = `https://www.marie-morelle.com${route.path.replace(/\/+$/, '')}`
   useSeoMeta({
     title: seo.title,
     description: seo.description || undefined,
