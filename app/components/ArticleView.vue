@@ -238,6 +238,20 @@ defineExpose({
   background-size: 100% 1px;
 }
 
+/* Le souligné s'arrête avant l'icône : on retire sa largeur (padding + margin du `::after`) */
+.content :deep(a[target='_blank']:hover) {
+  background-size: calc(100% - 1.15em) 1px;
+}
+
+/* Icône des liens externes. En `inline` et avec un gluon de mots (U+2060) : elle ne passe jamais seule à la ligne */
+.content :deep(a[target='_blank']::after) {
+  margin-right: 0.15em;
+  padding-left: 1em;
+  background: currentcolor;
+  mask: url('~/assets/images/external-link.svg') 100% 50% / 0.7em 0.7em no-repeat;
+  content: '\2060';
+}
+
 .menu-trigger {
   position: fixed;
   top: 25px;
