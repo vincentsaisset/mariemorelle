@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import bubblesMask from '~/assets/images/about-bubbles.png'
 import ArticleView from '~/components/ArticleView.vue'
 import PaintingCanvas from '~/components/PaintingCanvas.vue'
 
@@ -18,6 +19,8 @@ const painting = useTemplateRef<InstanceType<typeof PaintingCanvas>>('painting')
       ref="painting"
       :visible="about.visible"
       :hidden="about.hidden"
+      effect="watercolor"
+      :mask="bubblesMask"
       :zoom="1.1"
       alt="Autoportrait dessiné de Marie Morelle"
       @pressed="article?.pauseDrag()"

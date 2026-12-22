@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { ResponsiveImage } from '~/types/content'
-import brushUrl from '~/assets/images/brush.png'
+import type { PaintRenderer } from '~/utils/painting/types'
+import { createBrush } from '~/utils/painting/brush'
+import { createWatercolor } from '~/utils/painting/watercolor'
 import { gsap } from '~/utils/gsap'
 import { responsiveImageIndex } from '~/utils/breakpoints'
 
@@ -9,105 +11,72 @@ const props = withDefaults(defineProps<{
   visible?: ResponsiveImage
   hidden: ResponsiveImage
   alt?: string
+  /** `watercolor` demande une image visible et WebGL 2, sinon le pinceau prend le relais */
+  effect?: 'brush' | 'watercolor'
+  /**
+   * Zones où l'aquarelle peut apparaître, cadrées comme l'image visible.
+   * Rouge, vert et bleu : trois groupes dont les couleurs ne se mélangent pas, à donner à des zones voisines.
+   */
+  mask?: string
+  /** Taille du pinceau, sans effet sur l'aquarelle */
   zoom?: number
   /** Écoute le pointeur dans toute la fenêtre au lieu du seul visuel */
   global?: boolean
-}>(), { visible: undefined, alt: '', zoom: 1 })
+}>(), { visible: undefined, mask: undefined, alt: '', effect: 'brush', zoom: 1 })
 const emit = defineEmits<{ pressed: [], released: [] }>()
-
-const STEP = 5
-const MAX_STEPS = 50
-const GROW = 0.3
-const HOLD = 1
-const SHRINK = 0.5
 
 const root = useTemplateRef<HTMLElement>('root')
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
-const sizeIndex = ref(0)
+const watercolor = ref(false)
 const pointer = usePointer()
 
-interface Dab { x: number, y: number, born: number }
-let dabs: Dab[] = []
+let renderer: PaintRenderer
 let enabled = false
-let dirty = false
-let last: { x: number, y: number } | null = null
-let context: CanvasRenderingContext2D
-let brush: HTMLImageElement
-let hiddenImage: HTMLImageElement
-let ratio = 1
-
-const easeOut = gsap.parseEase('power1.out')
-const easeIn = gsap.parseEase('power1.in')
+let imageIndex = -1
 
 function resize () {
   const { offsetWidth, offsetHeight } = root.value!
-  ratio = Math.min(window.devicePixelRatio, 2)
-  canvas.value!.width = offsetWidth * ratio
-  canvas.value!.height = offsetHeight * ratio
-  sizeIndex.value = responsiveImageIndex()
-  hiddenImage.src = props.hidden[sizeIndex.value]!
+  renderer.resize(offsetWidth, offsetHeight, Math.min(window.devicePixelRatio, 2))
+  const index = responsiveImageIndex()
+  if (index === imageIndex) { return }
+  imageIndex = index
+  renderer.setImages(props.hidden[index]!, props.visible?.[index], props.mask)
+}
+
+const position = ({ x, y }: { x: number, y: number }) => {
+  const rect = root.value!.getBoundingClientRect()
+  return [x - rect.x, y - rect.y] as const
 }
 
 function onMove (event: PointerEvent) {
-  if (!enabled) { return }
-  const rect = root.value!.getBoundingClientRect()
-  const x = event.clientX - rect.x
-  const y = event.clientY - rect.y
-  const born = gsap.ticker.time
-  // Un geste rapide laisse un trait continu, pas des taches espacées
-  if (last) {
-    const distance = Math.hypot(x - last.x, y - last.y)
-    const angle = Math.atan2(y - last.y, x - last.x)
-    for (let i = 1; i * STEP <= distance && i <= MAX_STEPS; i++) {
-      dabs.push({ x: last.x + Math.cos(angle) * i * STEP, y: last.y + Math.sin(angle) * i * STEP, born })
-    }
-  }
-  dabs.push({ x, y, born })
-  last = { x, y }
+  if (enabled) { renderer.move(...position(event)) }
 }
 
 function onDown (event: PointerEvent) {
   if (event.pointerType !== 'touch') { return }
-  last = null
+  if (enabled) { renderer.place(...position(event)) }
   onMove(event)
   emit('pressed')
 }
 
-const dabScale = (age: number) =>
-  age < GROW ? easeOut(age / GROW) : age < HOLD ? 1 : 1 - easeIn((age - HOLD) / SHRINK)
-
-function render (time: number) {
-  dabs = dabs.filter(dab => time - dab.born < HOLD + SHRINK)
-  if (!dabs.length && !dirty) { return }
-  const { width, height } = canvas.value!
-  context.setTransform(1, 0, 0, 1, 0, 0)
-  context.clearRect(0, 0, width, height)
-  dirty = dabs.length > 0
-  if (!dirty || !brush.complete || !hiddenImage.complete || !hiddenImage.naturalWidth) { return }
-  context.setTransform(ratio, 0, 0, ratio, 0, 0)
-  context.globalCompositeOperation = 'source-over'
-  for (const dab of dabs) {
-    const size = brush.naturalWidth * props.zoom * dabScale(time - dab.born)
-    context.drawImage(brush, dab.x - size / 2, dab.y - size / 2, size, size)
-  }
-  // L'image cachée ne reste que là où le pinceau est passé
-  context.globalCompositeOperation = 'source-in'
-  const imageSize = hiddenImage.naturalWidth / 2
-  context.drawImage(hiddenImage, (width / ratio - imageSize) / 2, (height / ratio - imageSize) / 2, imageSize, imageSize)
+function onUp (event: PointerEvent) {
+  if (event.pointerType === 'touch') { renderer.release() }
+  emit('released')
 }
 
-const onUp = () => emit('released')
+const onLeave = () => renderer.release()
+const render = (time: number) => renderer.render(time)
 let target: HTMLElement | Window
 
 onMounted(() => {
-  context = canvas.value!.getContext('2d')!
-  brush = new Image()
-  brush.src = brushUrl
-  hiddenImage = new Image()
+  const painted = props.effect === 'watercolor' && props.visible ? createWatercolor(canvas.value!) : null
+  watercolor.value = !!painted
+  renderer = painted ?? createBrush(canvas.value!, props.zoom)
   resize()
   target = props.global ? window : root.value!
   target.addEventListener('pointermove', onMove as EventListener)
   target.addEventListener('pointerdown', onDown as EventListener)
+  root.value!.addEventListener('pointerleave', onLeave)
   window.addEventListener('pointerup', onUp)
   window.addEventListener('pointercancel', onUp)
   window.addEventListener('resize', resize)
@@ -121,26 +90,28 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointercancel', onUp)
   window.removeEventListener('resize', resize)
   gsap.ticker.remove(render)
+  renderer.dispose()
 })
 
 defineExpose({
   start: () => {
     enabled = true
-    if (pointer.moved) {
-      const rect = root.value!.getBoundingClientRect()
-      last = { x: pointer.x - rect.x, y: pointer.y - rect.y }
-    }
+    // Le visuel peut s'ouvrir sous un pointeur déjà posé
+    if (pointer.moved && (props.global || root.value!.matches(':hover'))) { renderer.place(...position(pointer)) }
   },
-  stop: () => { enabled = false },
+  stop: () => {
+    enabled = false
+    renderer.release()
+  },
 })
 </script>
 
 <template>
-  <div ref="root" class="painting">
+  <div ref="root" class="painting" :class="{ watercolor }">
     <picture v-if="visible">
       <source :srcset="`${visible[2]} 2x`" media="(max-width: 400px), (max-height: 400px)">
       <source :srcset="`${visible[1]} 2x`" media="(max-width: 1200px)">
-      <img :src="visible[0]" :srcset="`${visible[0]} 2x`" :alt="alt" draggable="false">
+      <img :src="visible[0]" :srcset="`${visible[0]} 2x`" :alt="alt" :crossorigin="effect === 'watercolor' ? 'anonymous' : undefined" draggable="false">
     </picture>
     <canvas ref="canvas" aria-hidden="true" />
   </div>
@@ -152,7 +123,20 @@ defineExpose({
   width: 100%;
   height: 100%;
   overflow: hidden;
-  touch-action: none;
+}
+
+/* Prioritaire sur le `pan-x` que Draggable pose sur tout l'article : le navigateur interromprait le geste */
+.painting,
+.painting * {
+  touch-action: none !important;
+}
+
+.watercolor {
+  isolation: isolate;
+}
+
+.watercolor canvas {
+  mix-blend-mode: multiply;
 }
 
 img {
