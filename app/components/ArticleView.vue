@@ -214,8 +214,10 @@ defineExpose({
   transform-origin: 0 50%;
 }
 
+/* `flow-root` : la marge du dernier paragraphe compte dans la hauteur animée, sinon le texte saute de 10px à la fin */
 .content-wrapper {
   position: relative;
+  display: flow-root;
 }
 
 .content {
