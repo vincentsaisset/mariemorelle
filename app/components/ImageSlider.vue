@@ -4,6 +4,7 @@ import { gsap } from '~/utils/gsap'
 import { clamp, rectQuad, toClipPath } from '~/utils/geometry'
 import type { Quad } from '~/utils/geometry'
 import { isBelow } from '~/utils/breakpoints'
+import { createWheelSteps, readWheel } from '~/utils/wheel-steps'
 
 const props = defineProps<{ images: ProjectImage[] }>()
 const emit = defineEmits<{ pressed: [], released: [] }>()
@@ -34,6 +35,11 @@ let quads: Quad[] = []
 let releaseTimer: ReturnType<typeof setTimeout> | undefined
 let trigger: HTMLElement | null = null
 
+// Défilement à la molette : `base` est l'étape de l'image affichée, la partie restante révèle la suivante
+const wheel = createWheelSteps()
+let scrolling = false
+let base = 0
+
 const wrapperOf = (dir: Direction) => root.value!.querySelector<HTMLElement>(dir === 1 ? '.trigger-wrapper.next' : '.trigger-wrapper.previous')!
 const border = () => isBelow('ultraSmall') ? 40 : 60
 const size = () => ({ width: root.value!.offsetWidth, height: root.value!.offsetHeight })
@@ -62,7 +68,8 @@ function prepare (dir: Direction) {
 }
 
 function press (dir: Direction, event: PointerEvent) {
-  if (event.button || animated.value || props.images.length < 2) { return }
+  if (event.button || animated.value || isRevealing() || props.images.length < 2) { return }
+  stopScrolling()
   startX = pointer.x
   goNext = false
   prepare(dir)
@@ -87,7 +94,8 @@ function settle () {
 
 /** Changement direct, au clavier */
 function go (dir: Direction) {
-  if (animated.value || holding || props.images.length < 2) { return }
+  if (animated.value || holding || isRevealing() || props.images.length < 2) { return }
+  stopScrolling()
   prepare(dir)
   goNext = true
   settle()
@@ -130,6 +138,33 @@ function renderMagnet (dir: Direction) {
   gsap.to(wrapper.querySelector('.background'), { x: near ? dx * force : 0, y: near ? dy * force : 0, duration: 0.5, ease: 'power1.out', overwrite: true })
 }
 
+type Move = (target: Quad[keyof Quad][], x: number) => void
+const setX: Move = (points, x) => { for (const point of points) { point.x = x } }
+
+/** Inclinaison du bord selon la hauteur de la flèche */
+const slantAt = (y: number, height: number) => 200 * (y / height - 0.5)
+
+/** Place le bord entre l'image affichée et la suivante */
+function splitAt (x: number, slant: number, width: number, move: Move) {
+  const from = quads[active.value]!
+  const to = quads[next.value!]!
+  if (direction === 1) {
+    move([from.p1, from.p4], 0)
+    move([from.p2], x - 1 + slant)
+    move([from.p3], x - 1 - slant)
+    move([to.p1], x + 1 + slant)
+    move([to.p4], x + 1 - slant)
+    move([to.p2, to.p3], width + 1)
+  } else {
+    move([from.p2, from.p3], width + 1)
+    move([from.p1], x + 1 - slant)
+    move([from.p4], x + 1 + slant)
+    move([to.p2], x - 1 - slant)
+    move([to.p3], x - 1 + slant)
+    move([to.p1, to.p4], 0)
+  }
+}
+
 /** Le bord entre les deux images suit le pointeur et s'incline selon sa hauteur */
 function renderHold (width: number, height: number) {
   const rect = root.value!.getBoundingClientRect()
@@ -144,25 +179,9 @@ function renderHold (width: number, height: number) {
     ease: 'power1.out',
     overwrite: true,
   })
-  const slant = 200 * (y / height - 0.5)
+  const slant = slantAt(y, height)
   const progress = clamp(0, 1, (direction === 1 ? width - edge - x : x - edge) / (width - 2 * edge))
-  const from = quads[active.value]!
-  const to = quads[next.value!]!
-  if (direction === 1) {
-    moveX([from.p1, from.p4], 0)
-    moveX([from.p2], x - 1 + slant)
-    moveX([from.p3], x - 1 - slant)
-    moveX([to.p1], x + 1 + slant)
-    moveX([to.p4], x + 1 - slant)
-    moveX([to.p2, to.p3], width + 1)
-  } else {
-    moveX([from.p2, from.p3], width + 1)
-    moveX([from.p1], x + 1 - slant)
-    moveX([from.p4], x + 1 + slant)
-    moveX([to.p2], x - 1 - slant)
-    moveX([to.p3], x - 1 + slant)
-    moveX([to.p1, to.p4], 0)
-  }
+  splitAt(x, slant, width, moveX)
   gsap.to(imageOf(next.value!), { x: 0.25 * width * direction * (1 - progress), duration: 0.3, ease: 'power1.out', overwrite: true })
 }
 
@@ -184,7 +203,81 @@ function renderSettle (width: number) {
   }
 }
 
+function onWheel (event: WheelEvent) {
+  if (props.images.length < 2 || isBelow('xtraSmall')) { return }
+  const { delta } = readWheel(event)
+  if (!delta) { return }
+  // Même quand le geste est ignoré : un balayage horizontal ferait revenir le navigateur en arrière
+  event.preventDefault()
+  if (isTransitioning() || holding || animated.value) { return }
+  scrolling = true
+  wheel.push(delta, event.timeStamp)
+}
+
+/** La molette découvre une image. Faux pendant la fin d'inertie, une fois calé */
+const isRevealing = () => scrolling && next.value !== null
+
+function stopScrolling () {
+  if (!scrolling) { return }
+  scrolling = false
+  base = 0
+  wheel.reset()
+  putAway()
+}
+
+/** Range l'image en cours de découverte */
+function putAway () {
+  if (next.value === null) { return }
+  gsap.set(trigger, { x: 0, y: 0 })
+  finish()
+}
+
+/** La flèche traverse l'image en ligne droite, à sa hauteur de repos ; le bord garde l'angle correspondant */
+function renderScroll () {
+  const position = wheel.tick(gsap.ticker.deltaRatio())
+  while (Math.abs(position - base) >= 1) {
+    const dir: Direction = position > base ? 1 : -1
+    if (next.value === null || direction !== dir) { turn(dir) }
+    base += dir
+    apply()
+  }
+  const offset = position - base
+  if (offset === 0) {
+    putAway()
+    if (wheel.isResting()) { stopScrolling() }
+    return
+  }
+  const dir: Direction = offset > 0 ? 1 : -1
+  if (next.value === null || direction !== dir) { turn(dir) }
+
+  const { width, height } = size()
+  const edge = border()
+  const progress = Math.abs(offset)
+  const wrapper = wrapperOf(direction)
+  const y = clamp(edge, height - edge, wrapper.offsetTop + wrapper.offsetHeight / 2)
+  const slant = slantAt(y, height)
+  // Le bord incliné part et arrive juste hors de l'image
+  const reach = Math.abs(slant)
+  const travelled = progress * (width + 2 * reach) - reach
+  splitAt(direction === 1 ? width - travelled : travelled, slant, width, setX)
+  gsap.set(imageOf(next.value!), { x: 0.25 * width * direction * (1 - progress) })
+  gsap.set(trigger, { x: -direction * progress * (width - 2 * edge), y: 0 })
+  applyClip(active.value)
+  applyClip(next.value!)
+}
+
+/** Prépare l'image du côté `dir`, après avoir rangé celle de l'autre côté */
+function turn (dir: Direction) {
+  putAway()
+  prepare(dir)
+  gsap.killTweensOf(trigger)
+}
+
 function render () {
+  if (scrolling) {
+    renderScroll()
+    return
+  }
   if (!holding && !animated.value) {
     if (!isTransitioning()) {
       renderMagnet(-1)
@@ -206,6 +299,7 @@ function onKeydown (event: KeyboardEvent) {
 }
 
 function onResize () {
+  stopScrolling()
   if (!holding && !animated.value) { resetClips() }
 }
 
@@ -228,7 +322,7 @@ function stop () {
 }
 onBeforeUnmount(stop)
 
-defineExpose({ stop, preload: () => { loadAll.value = true } })
+defineExpose({ stop, onWheel, preload: () => { loadAll.value = true } })
 </script>
 
 <template>

@@ -1,6 +1,7 @@
 import { Draggable, gsap } from '~/utils/gsap'
 import { clamp } from '~/utils/geometry'
 import { isBelow } from '~/utils/breakpoints'
+import { readWheel } from '~/utils/wheel-steps'
 
 /**
  * Défilement au glisser d'une page à deux colonnes : la colonne de texte quand elle dépasse
@@ -51,12 +52,15 @@ export function useArticleDrag (article: Readonly<Ref<HTMLElement | null>>) {
     previousY = currentY
   }
 
+  /** Fait défiler le texte. Renvoie `false` s'il tient à l'écran ou si le geste est horizontal : la molette est alors libre */
   function onWheel (event: WheelEvent) {
-    if (!textScrollable || !textDrag) { return }
+    if (!textScrollable || !textDrag) { return false }
+    const { axis, delta } = readWheel(event)
+    if (axis === 'x') { return false }
     event.preventDefault()
-    const delta = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * 33 : event.deltaY
     currentY = clamp(textDrag.minY, textDrag.maxY, (currentY ?? textDrag.y) - delta)
     gsap.to(textDrag.target, { y: currentY, duration: 0.3, ease: 'power1.out', overwrite: 'auto', onUpdate: () => { textDrag?.update() } })
+    return true
   }
 
   const slideTo = (y: number) => {

@@ -13,7 +13,7 @@ const props = defineProps<{
   tags: string[]
   html: string
 }>()
-const emit = defineEmits<{ entered: [], leaving: [] }>()
+const emit = defineEmits<{ entered: [], leaving: [], browse: [event: WheelEvent] }>()
 
 const root = useTemplateRef<HTMLElement>('root')
 const visual = useTemplateRef<HTMLElement>('visual')
@@ -21,6 +21,11 @@ const veil = useTemplateRef<HTMLElement>('veil')
 const closing = ref(false)
 const drag = useArticleDrag(root)
 const { scrolled } = drag
+
+/** La molette change de visuel, sauf à la verticale au-dessus d'un texte plus long que l'écran */
+function onTextWheel (event: WheelEvent) {
+  if (!drag.onWheel(event)) { emit('browse', event) }
+}
 
 const all = (selector: string) => gsap.utils.toArray<HTMLElement>(selector, root.value)
 
@@ -121,12 +126,12 @@ defineExpose({
 <template>
   <main ref="root" class="view article" :class="[variant, { scrolled }]">
     <article class="inner-article">
-      <div ref="visual" class="column-image" @pointerdown="drag.scrollUp">
+      <div ref="visual" class="column-image" @pointerdown="drag.scrollUp" @wheel="emit('browse', $event)">
         <slot />
         <div ref="veil" class="veil" />
       </div>
 
-      <div class="column-text" @wheel="drag.onWheel">
+      <div class="column-text" @wheel="onTextWheel">
         <div class="column-text-inner">
           <header class="article-header">
             <div>

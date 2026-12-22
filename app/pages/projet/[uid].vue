@@ -23,6 +23,7 @@ const slider = useTemplateRef<InstanceType<typeof ImageSlider>>('slider')
     :html="project.html"
     @entered="slider?.preload()"
     @leaving="slider?.stop()"
+    @browse="slider?.onWheel($event)"
   >
     <ImageSlider ref="slider" :images="project.images" @pressed="article?.pauseDrag()" @released="article?.resumeDrag()" />
   </ArticleView>
