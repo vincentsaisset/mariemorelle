@@ -413,6 +413,8 @@ defineExpose({ stop, onWheel, preload: () => { loadAll.value = true } })
   position: absolute;
   inset: 0;
   display: grid;
+  /* Sans taille explicite, la rangée prend celle de l'image, qui déborde des fenêtres larges et peu hautes */
+  grid-template: 100% / 100%;
   place-items: center;
   background: var(--white);
   visibility: hidden;
