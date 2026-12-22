@@ -1,0 +1,5 @@
+# Adresses de test de Cloudflare : hors des moteurs de recherche
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex

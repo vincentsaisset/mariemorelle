@@ -14,6 +14,21 @@ npm run generate   # site statique dans .output/public
 npm run test:e2e   # teste le site généré
 ```
 
+## Mise en ligne
+
+Cloudflare Pages publie la branche `deploy-production` à chaque push.
+
+| Réglage | Valeur |
+|---|---|
+| Framework preset | None |
+| Build command | `npm run generate` |
+| Build output directory | `dist` |
+| Version de Node | lue dans `.node-version` |
+
+Cloudflare est détecté pendant le build, qui écrit alors dans `dist` et génère `_redirects` et `_headers` en plus du site.
+
+Une publication dans Prismic relance le build par un webhook vers un deploy hook Cloudflare. L'URL de ce deploy hook est secrète : ne pas la mettre dans le dépôt.
+
 ## Où trouver quoi
 
 | Fichier | Rôle |
