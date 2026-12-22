@@ -82,6 +82,12 @@ a {
   overflow-y: clip;
 }
 
+.mask {
+  /* Hauteur supplémentaire pour les accents des capitales, sans déplacer le texte */
+  margin: -0.25em 0;
+  line-height: 1.5;
+}
+
 .base,
 .default,
 .hover {
