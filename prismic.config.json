@@ -1,0 +1,21 @@
+{
+  "repositoryName": "marie-morelle",
+  "routes": [
+    {
+      "type": "home",
+      "path": "/"
+    },
+    {
+      "type": "about",
+      "path": "/about"
+    },
+    {
+      "type": "category",
+      "path": "/type/:uid"
+    },
+    {
+      "type": "project",
+      "path": "/projet/:uid"
+    }
+  ]
+}

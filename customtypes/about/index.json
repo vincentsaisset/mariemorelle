@@ -1,0 +1,74 @@
+{
+  "format": "page",
+  "id": "about",
+  "json": {
+    "About": {
+      "title": {
+        "type": "Text",
+        "config": {
+          "label": "Titre"
+        }
+      },
+      "subtitle": {
+        "type": "Text",
+        "config": {
+          "label": "Sous-titre"
+        }
+      },
+      "text": {
+        "type": "StructuredText",
+        "config": {
+          "label": "Texte",
+          "multi": "paragraph,strong,em,hyperlink",
+          "allowTargetBlank": true
+        }
+      },
+      "portrait": {
+        "type": "Image",
+        "config": {
+          "label": "Portrait",
+          "constraint": {},
+          "thumbnails": []
+        }
+      },
+      "portrait_hidden": {
+        "type": "Image",
+        "config": {
+          "label": "Portrait révélé au pinceau",
+          "constraint": {},
+          "thumbnails": []
+        }
+      }
+    },
+    "SEO": {
+      "meta_title": {
+        "type": "Text",
+        "config": {
+          "label": "Titre (SEO)",
+          "placeholder": "Titre affiché dans les moteurs de recherche et les partages"
+        }
+      },
+      "meta_description": {
+        "type": "Text",
+        "config": {
+          "label": "Description (SEO)",
+          "placeholder": "Résumé de la page en une ou deux phrases"
+        }
+      },
+      "meta_image": {
+        "type": "Image",
+        "config": {
+          "label": "Image de partage",
+          "constraint": {
+            "width": 1200,
+            "height": 630
+          },
+          "thumbnails": []
+        }
+      }
+    }
+  },
+  "label": "About",
+  "repeatable": false,
+  "status": true
+}

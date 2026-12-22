@@ -1,0 +1,79 @@
+{
+  "format": "custom",
+  "id": "settings",
+  "json": {
+    "Site": {
+      "site_name": {
+        "type": "Text",
+        "config": {
+          "label": "Nom du site"
+        }
+      },
+      "menu": {
+        "type": "Group",
+        "config": {
+          "label": "Catégories du menu",
+          "repeat": true,
+          "fields": {
+            "category": {
+              "type": "Link",
+              "config": {
+                "label": "Catégorie",
+                "select": "document",
+                "customtypes": [
+                  "category"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "default_share_image": {
+        "type": "Image",
+        "config": {
+          "label": "Image de partage par défaut",
+          "constraint": {
+            "width": 1200,
+            "height": 630
+          },
+          "thumbnails": []
+        }
+      },
+      "not_found_image": {
+        "type": "Image",
+        "config": {
+          "label": "Image révélée sur la page 404",
+          "constraint": {},
+          "thumbnails": []
+        }
+      }
+    },
+    "Contact": {
+      "email": {
+        "type": "Text",
+        "config": {
+          "label": "E-mail"
+        }
+      },
+      "facebook": {
+        "type": "Link",
+        "config": {
+          "label": "Facebook",
+          "select": "web",
+          "allowTargetBlank": true
+        }
+      },
+      "instagram": {
+        "type": "Link",
+        "config": {
+          "label": "Instagram",
+          "select": "web",
+          "allowTargetBlank": true
+        }
+      }
+    }
+  },
+  "label": "Réglages",
+  "repeatable": false,
+  "status": true
+}

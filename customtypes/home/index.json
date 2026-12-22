@@ -1,0 +1,57 @@
+{
+  "format": "page",
+  "id": "home",
+  "json": {
+    "Accueil": {
+      "projects": {
+        "type": "Group",
+        "config": {
+          "label": "Projets, dans l'ordre d'affichage",
+          "repeat": true,
+          "fields": {
+            "project": {
+              "type": "Link",
+              "config": {
+                "label": "Projet",
+                "select": "document",
+                "customtypes": [
+                  "project"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "SEO": {
+      "meta_title": {
+        "type": "Text",
+        "config": {
+          "label": "Titre (SEO)",
+          "placeholder": "Titre affiché dans les moteurs de recherche et les partages"
+        }
+      },
+      "meta_description": {
+        "type": "Text",
+        "config": {
+          "label": "Description (SEO)",
+          "placeholder": "Résumé de la page en une ou deux phrases"
+        }
+      },
+      "meta_image": {
+        "type": "Image",
+        "config": {
+          "label": "Image de partage",
+          "constraint": {
+            "width": 1200,
+            "height": 630
+          },
+          "thumbnails": []
+        }
+      }
+    }
+  },
+  "label": "Accueil",
+  "repeatable": false,
+  "status": true
+}

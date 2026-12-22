@@ -14,6 +14,8 @@
   },
   "dependencies": {
     "@fontsource/raleway": "^5.3.1",
+    "@nuxtjs/prismic": "^5.6.0",
+    "@prismicio/client": "^7.24.0",
     "gsap": "^3.15.1",
     "nuxt": "^4.7.1",
     "vue": "^3.5.46",
