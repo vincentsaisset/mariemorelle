@@ -64,6 +64,10 @@ function enter (_: EnterContext) {
   }
 
   timeline.fromTo(all('.menu-trigger .bar'), { scaleX: 0, transformOrigin: '100% 50%' }, { scaleX: 1, duration: 0.5, ease: 'power4.out', stagger: 0.1 }, 0.7)
+  if (isPage) {
+    timeline.add(socialNav.enter(), 0.7)
+    timeline.from(all('.social-nav'), { opacity: 0, duration: 0.5, ease: 'power1.out', clearProps: 'opacity' }, contentAt + 0.3)
+  }
   timeline.add(() => {
     entered = true
     drag.check()
@@ -72,13 +76,14 @@ function enter (_: EnterContext) {
   return timeline
 }
 
-function leave (_: ViewKind) {
+function leave (to: ViewKind) {
   entered = false
   drag.stop()
   emit('leaving')
   const { offsetWidth: width, offsetHeight: height } = visual.value!
   const timeline = gsap.timeline({ paused: true, onUpdate: render })
 
+  if (isPage) { timeline.to(all('.social-nav'), { opacity: 0, duration: 0.3, ease: 'power1.out' }, 0) }
   timeline.to(paragraphs().reverse(), { opacity: 0, duration: 0.5, ease: 'power4.out', stagger: 0.1 }, 0)
   if (!isPage && isBelow('xtraSmall')) {
     timeline.to(all('.article-header'), { paddingTop: 0, duration: 0.5, ease: 'power1.out' }, 0)
@@ -100,6 +105,7 @@ function leave (_: ViewKind) {
   }
 
   timeline.fromTo(all('.menu-trigger .bar').reverse(), { transformOrigin: '0 50%' }, { scaleX: 0, duration: 0.3, ease: 'power4.out', stagger: 0.05 }, 0)
+  timeline.add(socialNav.leave(props.variant, to), 0)
   return timeline
 }
 
@@ -137,6 +143,7 @@ defineExpose({
             <div v-if="html" class="content" v-html="html" />
           </div>
         </div>
+        <SocialNav v-if="isPage" footer />
       </div>
     </article>
 
@@ -324,10 +331,6 @@ defineExpose({
     width: 100%;
     height: auto;
     padding: 0;
-  }
-
-  .page .column-text {
-    padding-bottom: 60px;
   }
 
   .column-text-inner {

@@ -74,7 +74,8 @@ strong {
   pointer-events: none;
 }
 
-.intro-loading .view {
+.intro-loading .view,
+.intro-loading .social-nav {
   opacity: 0;
 }
 

@@ -2,6 +2,9 @@
 import { gsap } from '~/utils/gsap'
 import { SOCIAL_ICONS } from '~/utils/social-icons'
 
+/** `footer` : version en ligne du pied de page d'About, sur mobile, à la place du bloc fixe */
+const props = defineProps<{ footer?: boolean }>()
+
 const { settings } = useSiteContent()
 const root = useTemplateRef<HTMLElement>('root')
 // L'adresse n'est ajoutée que dans le navigateur, pour ne pas l'exposer aux robots dans le HTML
@@ -14,16 +17,16 @@ const links = computed(() => [
   { icon: 'instagram' as const, label: 'Instagram', href: settings.instagram, target: '_blank' },
 ])
 
-const icons = () => gsap.utils.toArray<HTMLElement>('svg', root.value)
-
-defineExpose({
-  enter: () => gsap.timeline().from(icons(), { x: 20, duration: 0.5, ease: 'power4.out', stagger: 0.1 }),
-  leave: () => gsap.timeline().to(icons(), { x: 20, duration: 0.5, ease: 'power4.out', stagger: 0.1 }),
-})
+// Le bloc vit hors des pages : il ne bouge pas de l'accueil à About
+const route = useRoute()
+const kind = computed(() => viewKind(route.path))
+if (import.meta.client && !props.footer) {
+  registerSocialNav(() => gsap.utils.toArray<HTMLElement>('svg', root.value))
+}
 </script>
 
 <template>
-  <nav ref="root" class="social-nav" aria-label="Réseaux sociaux">
+  <nav v-show="footer || hasSocialNav(kind)" ref="root" class="social-nav" :class="{ footer, 'on-page': !footer && kind === 'page' }" aria-label="Réseaux sociaux">
     <a v-for="link in links" :key="link.icon" :class="link.icon" :href="link.href" :target="link.target" rel="noopener" :aria-label="link.label">
       <span v-for="layer in ['base', 'hover']" :key="layer" class="inner" :class="layer" aria-hidden="true">
         <svg :viewBox="SOCIAL_ICONS[link.icon].viewBox">
@@ -46,6 +49,10 @@ defineExpose({
   width: 120px;
   height: 150px;
   padding: 0 30px 45px;
+}
+
+.social-nav.footer {
+  display: none;
 }
 
 a {
@@ -134,6 +141,28 @@ svg {
 
   a {
     height: 30px;
+  }
+}
+
+@media only screen and (max-width: 690px) {
+  .social-nav.on-page {
+    display: none;
+  }
+
+  /* L'icône, centrée dans son lien, s'aligne sur le bord droit du texte */
+  .social-nav.footer {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    width: auto;
+    height: auto;
+    padding: 0 28px 30px;
+  }
+}
+
+@media only screen and (max-width: 400px) {
+  .social-nav.footer {
+    padding: 0 17px 20px;
   }
 }
 </style>

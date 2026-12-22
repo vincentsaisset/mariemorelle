@@ -6,7 +6,6 @@ import { clamp, rectQuad, toClipPath } from '~/utils/geometry'
 import type { Quad } from '~/utils/geometry'
 import { isBelow } from '~/utils/breakpoints'
 import MainMenu from '~/components/MainMenu.vue'
-import SocialNav from '~/components/SocialNav.vue'
 
 const props = defineProps<{ projects: Project[], heading: string }>()
 
@@ -14,7 +13,6 @@ const root = useTemplateRef<HTMLElement>('root')
 const shape = useTemplateRef<HTMLElement>('shape')
 const wrapper = useTemplateRef<HTMLElement>('wrapper')
 const menu = useTemplateRef<InstanceType<typeof MainMenu>>('menu')
-const social = useTemplateRef<InstanceType<typeof SocialNav>>('social')
 
 /** Projet dont l'image est affichée */
 const activeUid = ref<string | null>(null)
@@ -299,8 +297,8 @@ function enter ({ first, from, fromPath }: EnterContext) {
 
   if (!isList(from)) {
     timeline.add(menu.value!.enter(), start + 0.4)
-    timeline.add(social.value!.enter(), start + 0.7)
   }
+  timeline.add(socialNav.enter(), start + 0.7)
 
   const items = all('.project')
   if (!isDragMode()) {
@@ -385,7 +383,7 @@ function leave (to: ViewKind) {
       timeline.to(quad[point], { ...target[point], duration: 0.8, ease: 'power3.inOut' }, point === 'p1' || point === 'p3' ? 0.9 : 0.8)
     }
     timeline.add(menu.value!.leave(), 0.8)
-    timeline.add(social.value!.leave(), 1.1)
+    timeline.add(socialNav.leave('home', to), 1.1)
   }
   return timeline
 }
@@ -442,7 +440,6 @@ onBeforeUnmount(() => {
     <NuxtLink v-if="activeUid" class="big-link" :to="projectPath(activeUid)" tabindex="-1" aria-hidden="true" @click="clickedUid = activeUid" />
 
     <MainMenu ref="menu" />
-    <SocialNav ref="social" />
   </main>
 </template>
 

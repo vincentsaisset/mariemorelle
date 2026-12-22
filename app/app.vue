@@ -3,6 +3,7 @@
     <NuxtRouteAnnouncer />
     <SiteLogo />
     <NuxtPage />
+    <SocialNav />
     <AppCursor />
   </div>
 </template>
