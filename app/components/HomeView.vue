@@ -19,6 +19,8 @@ const social = useTemplateRef<InstanceType<typeof SocialNav>>('social')
 /** Projet dont l'image est affichée */
 const activeUid = ref<string | null>(null)
 const clickedUid = ref<string | null>(null)
+/** Titre survolé, et côté par lequel la souris y est entrée */
+const hoveredTitle = ref<{ uid: string, side: 'top' | 'bottom' } | null>(null)
 const projectPath = (uid: string) => `/projet/${uid}`
 
 const all = (selector: string, scope: Element | null = root.value) => gsap.utils.toArray<HTMLElement>(selector, scope)
@@ -73,8 +75,16 @@ function reveal (uid: string) {
   activeUid.value = uid
 }
 
-function onProjectEnter (uid: string) {
-  if (isTransitioning() || isDragMode()) { return }
+/** Côté d'entrée : `pointerenter` précède `pointermove`, `pointer` contient donc encore la position d'avant l'entrée */
+function entrySide (event: PointerEvent) {
+  const { top, height } = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  const y = pointer.moved ? pointer.y : event.clientY
+  return y < top + height / 2 ? 'top' : 'bottom'
+}
+
+function onProjectEnter (uid: string, event: PointerEvent) {
+  if (isTransitioning() || isDragMode() || event.pointerType === 'touch') { return }
+  hoveredTitle.value = { uid, side: entrySide(event) }
   hoverTimeline?.kill()
   hoverTimeline = gsap.timeline()
     .to(quad.p2, { ...hovered.p2, duration: 0.3, ease: 'power3.out' }, 0)
@@ -85,6 +95,7 @@ function onProjectEnter (uid: string) {
 }
 
 function onProjectLeave () {
+  hoveredTitle.value = null
   if (isTransitioning() || isDragMode()) { return }
   hoverTimeline?.kill()
   hoverTimeline = gsap.timeline()
@@ -234,10 +245,29 @@ function offsetOf (uid: string) {
 const lineHeight = () => isBelow('small') ? 30 : 35
 const isList = (kind: ViewKind | null) => kind === 'home' || kind === 'type'
 
+/** Encadre chaque ligne des titres de deux copies semi-grasses, l'une au-dessus, l'autre en dessous */
+function buildTitleRolls (lines: Element[]) {
+  for (const line of lines) {
+    const roll = document.createElement('span')
+    roll.className = 'roll'
+    roll.append(...line.childNodes)
+    const copies = ['top', 'bottom'].map((side) => {
+      const copy = document.createElement('span')
+      copy.className = `roll-hover ${side}`
+      copy.setAttribute('aria-hidden', 'true')
+      copy.append(...[...roll.childNodes].map(node => node.cloneNode(true)))
+      return copy
+    })
+    roll.append(...copies)
+    line.append(roll)
+  }
+}
+
 function enter ({ first, from, fromPath }: EnterContext) {
   small = isBelow('xtraSmall')
   measure()
   split = new SplitText(all('.project-name'), { type: 'lines', linesClass: 'line', aria: 'none' })
+  buildTitleRolls(split.lines)
 
   const timeline = gsap.timeline({ paused: true })
   const background = first ? 1.2 : 0
@@ -323,6 +353,7 @@ function enter ({ first, from, fromPath }: EnterContext) {
 
 function leave (to: ViewKind) {
   hoverTimeline?.kill()
+  hoveredTitle.value = null
   stopFollow()
   draggable?.kill()
   draggable = undefined
@@ -393,12 +424,12 @@ onBeforeUnmount(() => {
         <li v-for="project in projects" :key="project.uid" class="project" :data-uid="project.uid">
           <NuxtLink
             :to="projectPath(project.uid)"
-            @pointerenter="onProjectEnter(project.uid)"
+            @pointerenter="onProjectEnter(project.uid, $event)"
             @pointerleave="onProjectLeave"
             @click="onProjectClick(project.uid)"
           >
             <div>
-              <div class="project-title">
+              <div class="project-title" :class="hoveredTitle?.uid === project.uid && `from-${hoveredTitle.side}`">
                 <h2 class="project-name">{{ project.name }} <span class="project-count">({{ project.images.length }})</span></h2>
               </div>
               <p class="project-tags"><span v-for="tag in project.tags" :key="tag">{{ tag }}</span></p>
@@ -483,6 +514,49 @@ onBeforeUnmount(() => {
 .project a {
   position: relative;
   display: block;
+}
+
+/* Le semi-gras déborde à droite du maigre : la ligne s'élargit sans changer la mise en page */
+.project-title :deep(.line) {
+  margin-right: -60px;
+  padding-right: 60px;
+}
+
+.project-title :deep(.roll) {
+  position: relative;
+  display: block;
+  white-space: nowrap;
+  transition: transform 0.5s var(--ease-out-quint);
+}
+
+.project-title :deep(.roll-hover) {
+  position: absolute;
+  left: 0;
+  font-weight: 600;
+  /* Masqué hors survol, sinon les transitions de page, qui décalent la ligne, le découvrent */
+  visibility: hidden;
+  transition: visibility 0s 0.5s;
+}
+
+.project-title:is(.from-top, .from-bottom) :deep(.roll-hover) {
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.project-title :deep(.roll-hover.top) {
+  bottom: 100%;
+}
+
+.project-title :deep(.roll-hover.bottom) {
+  top: 100%;
+}
+
+.project-title.from-top :deep(.roll) {
+  transform: translateY(100%);
+}
+
+.project-title.from-bottom :deep(.roll) {
+  transform: translateY(-100%);
 }
 
 .big-link {
