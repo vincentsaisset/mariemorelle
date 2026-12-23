@@ -76,15 +76,15 @@ void main () {
  * La part d'encre noire d'un point du dessin. Au bord d'un trait, un ton est un mélange d'encre et de la couleur voisine :
  * il est comparé au ton le plus clair des environs. Le trait ne contient que du noir, tout le reste est de la couleur.
  */
-const INK = `
+const INK = `${FRAGMENT_HEADER}
 uniform sampler2D drawing;
 
 float brightness (vec4 paint) {
   return max(paint.r, max(paint.g, paint.b)) / max(paint.a, 0.001);
 }
 
-vec4 inkAt (vec2 at) {
-  ivec2 here = ivec2(at * vec2(textureSize(drawing, 0)));
+void main () {
+  ivec2 here = ivec2(gl_FragCoord.xy);
   ivec2 last = textureSize(drawing, 0) - 1;
   vec4 whole = texelFetch(drawing, here, 0);
   float tone = brightness(whole);
@@ -106,26 +106,27 @@ vec4 inkAt (vec2 at) {
   light /= total;
   float mixed = clamp((light - tone) / max(light - ${INK_DARK}, 0.1), 0.0, 1.0) * nearInk;
   float ink = max(mixed, 1.0 - smoothstep(${INK_DARK}, ${INK_LIGHT}, tone)) * whole.a;
-  return vec4(min(whole.rgb / max(whole.a, 0.001), 0.08) * ink, ink);
-}
-
-/** Sous un trait presque opaque, la couleur ne se lit plus */
-float keptUnder (float ink) { return 1.0 - smoothstep(0.5, 0.75, ink); }
-`
+  color = vec4(min(whole.rgb / max(whole.a, 0.001), 0.08) * ink, ink);
+}`
 
 /** Retire l'encre d'un dessin. `part` 0 : la couleur, là où elle se lit, 1 : où elle se lit. */
-const MASK = `${FRAGMENT_HEADER}${INK}
+const MASK = `${FRAGMENT_HEADER}
+uniform sampler2D drawing;
+uniform sampler2D inks;
 uniform float part;
 
 void main () {
-  vec4 ink = inkAt(uv);
-  float kept = keptUnder(ink.a);
+  vec4 ink = texture(inks, uv);
+  // Sous un trait presque opaque, la couleur ne se lit plus
+  float kept = 1.0 - smoothstep(0.5, 0.75, ink.a);
   vec4 paint = clamp((texture(drawing, uv) - ink) / max(1.0 - ink.a, 0.01), 0.0, 1.0);
   color = mix(paint * kept, vec4(kept), part);
 }`
 
 /** `part` 0 : la couleur, prolongée sous le trait par celle qui l'entoure. 1 : le trait, qui la complète pour retrouver le dessin. */
-const SPLIT = `${FRAGMENT_HEADER}${INK}
+const SPLIT = `${FRAGMENT_HEADER}
+uniform sampler2D drawing;
+uniform sampler2D inks;
 uniform sampler2D bare;
 uniform sampler2D kept;
 uniform float part;
@@ -141,7 +142,7 @@ void main () {
   }
   paint = clamp(paint, 0.0, 1.0);
   vec4 whole = texture(drawing, uv);
-  float ink = clamp(max(inkAt(uv).a, (whole.a - paint.a) / max(1.0 - paint.a, 0.004)), 0.0, 1.0);
+  float ink = clamp(max(texture(inks, uv).a, (whole.a - paint.a) / max(1.0 - paint.a, 0.004)), 0.0, 1.0);
   color = part < 0.5 ? paint : vec4(max(whole.rgb - paint.rgb * (1.0 - ink), 0.0), ink);
 }`
 
@@ -222,11 +223,13 @@ export interface Layer {
 /** L'eau disperse la couleur d'un dessin sous le pointeur, puis elle revient. Renvoie `null` sans WebGL 2 ni textures flottantes. */
 export function createScatter () {
   const source = document.createElement('canvas')
-  const gl = source.getContext('webgl2', { antialias: false, depth: false })
+  // Sans carte graphique, l'effet ralentirait toute la page : on s'en passe
+  const gl = source.getContext('webgl2', { antialias: false, depth: false, failIfMajorPerformanceCaveat: true })
   if (!gl || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) { return null }
   const simulation = createProgram(gl, SIMULATION, 'dispersion')
   const display = createProgram(gl, DISPLAY, 'dessin dispersé')
-  const mask = createProgram(gl, MASK, 'repérage du trait')
+  const ink = createProgram(gl, INK, 'repérage du trait')
+  const mask = createProgram(gl, MASK, 'retrait du trait')
   const split = createProgram(gl, SPLIT, 'séparation du trait')
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
@@ -293,13 +296,14 @@ export function createScatter () {
       gl!.activeTexture(gl!.TEXTURE0)
       const drawing = createTexture(gl!.LINEAR)
       gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA8, gl!.RGBA, gl!.UNSIGNED_BYTE, bitmap)
-      const bare = bake(mask, { drawing }, 0, width, height)
-      const kept = bake(mask, { drawing }, 1, width, height)
+      const inks = bake(ink, { drawing }, 0, width, height)
+      const bare = bake(mask, { drawing, inks }, 0, width, height)
+      const kept = bake(mask, { drawing, inks }, 1, width, height)
       textures.set(image, {
-        paints: bake(split, { drawing, bare, kept }, 0, width, height),
-        lines: bake(split, { drawing, bare, kept }, 1, width, height),
+        paints: bake(split, { drawing, inks, bare, kept }, 0, width, height),
+        lines: bake(split, { drawing, inks, bare, kept }, 1, width, height),
       })
-      for (const texture of [drawing, bare, kept]) { gl!.deleteTexture(texture) }
+      for (const texture of [drawing, inks, bare, kept]) { gl!.deleteTexture(texture) }
     }
     bitmap.close()
   }
@@ -388,6 +392,8 @@ export function createScatter () {
         if (disposed) { return }
         if (!loading.has(image)) { loading.set(image, load(image).catch(() => {})) }
         await loading.get(image)
+        // Laisse respirer les animations entre deux dessins
+        await new Promise(resolve => setTimeout(resolve, 60))
       }
     },
     /** Change de dessin. `change` dit quand les canvas remplacent les images. Le dessin quitté reste tel quel */
