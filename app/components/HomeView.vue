@@ -7,6 +7,7 @@ import type { Quad } from '~/utils/geometry'
 import { isBelow } from '~/utils/breakpoints'
 import { createBandWash } from '~/utils/painting/band-wash'
 import { cutPaper } from '~/utils/painting/cut-paper'
+import { createDistanceField } from '~/utils/painting/distance-field'
 import { projectColors } from '~/utils/project-colors'
 import MainMenu from '~/components/MainMenu.vue'
 
@@ -70,27 +71,37 @@ let wash: ReturnType<typeof createBandWash> = null
 let leaving = false
 const cuts = new Map<string, Promise<void>>()
 
-/** Retire le fond gris du dessin d'arrière-plan, qui cacherait la couleur */
+const layerOf = (uid: string) => props.projects.findIndex(project => project.uid === uid)
+
+/** Retire le fond gris du dessin d'arrière-plan, qui cacherait la couleur, et relève le contour du dessin entier */
+async function prepareDrawing (uid: string) {
+  const target = group(uid)!
+  const background = target.querySelector('canvas')!
+  const foreground = target.querySelector<HTMLImageElement>('.image-out')!
+  await Promise.all([cutPaper(target.querySelector('img')!, background), foreground.decode()])
+  if (leaving) { return }
+  wash?.setShape(layerOf(uid), createDistanceField([background, foreground]))
+  target.classList.add('cut')
+}
+
 function cut (uid: string) {
-  if (!cuts.has(uid)) {
-    const target = group(uid)!
-    cuts.set(uid, cutPaper(target.querySelector('img')!, target.querySelector('canvas')!).then(() => { target.classList.add('cut') }))
-  }
+  if (!cuts.has(uid)) { cuts.set(uid, prepareDrawing(uid)) }
   return cuts.get(uid)!
 }
 
-/** La couleur part de la souris, ou du milieu de la bande au toucher */
+/** Le dessin bave dans la bande, dès qu'il apparaît */
 async function pour (uid: string) {
   const touch = isDragMode()
-  const origin = touch
-    ? { x: window.innerWidth * (small ? 0.5 : 0.35), y: window.innerHeight / 2 }
-    : { x: pointer.x, y: pointer.y }
+  const target = group(uid)!
+  const visible = Number(gsap.getProperty(target, 'opacity')) > 0.5
   wash?.fade()
   try { await cut(uid) } catch { return }
   // Entre-temps, on a pu quitter la page ou passer à un autre projet
   if (leaving || (touch ? activeUid.value : hoveredTitle.value?.uid) !== uid) { return }
   const color = projectColors[uid]
-  if (color) { wash?.pour(color, origin.x, origin.y) }
+  if (!color) { return }
+  const image = target.querySelector<HTMLElement>('.image-out')!
+  wash?.pour(color, layerOf(uid), () => ({ x: image.offsetLeft, y: image.offsetTop, size: image.offsetWidth }), visible ? 0 : 0.4)
 }
 
 async function cutAll (first: string) {
@@ -442,7 +453,7 @@ function leave (to: ViewKind) {
 }
 
 onMounted(() => {
-  wash = createBandWash(washCanvas.value!, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  wash = createBandWash(washCanvas.value!, props.projects.length, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   wash?.resize(window.innerWidth, window.innerHeight)
   gsap.ticker.add(renderWash)
   gsap.ticker.add(render)
@@ -474,7 +485,7 @@ onBeforeUnmount(() => {
           <img class="image image-in" :src="project.background" alt="" width="560" height="560" crossorigin="anonymous">
           <canvas class="image image-in" />
         </div>
-        <img class="image image-out" :src="project.foreground" alt="" width="560" height="560">
+        <img class="image image-out" :src="project.foreground" alt="" width="560" height="560" crossorigin="anonymous">
       </div>
     </div>
 
