@@ -127,16 +127,8 @@ let hoveredUid: string | null = null
 /** Projet actif survolé, liste arrêtée : la bande s'ouvre et un chevron invite à entrer */
 const openUid = ref<string | null>(null)
 
-/** L'interligne des tags laisse plus de vide sous le texte qu'au-dessus : on descend le bloc d'autant (px) */
-const OPTICAL_SHIFT = 6
-
-/** Défilement qui centre chaque projet : c'est le milieu du texte visible qui compte, sans la marge au-dessus */
-const measureStops = () => props.projects.map(({ uid }) => {
-  const link = item(uid)!.querySelector<HTMLElement>('a')!
-  return offsetOf(uid) + link.offsetTop + link.offsetHeight / 2 - item(uid)!.offsetHeight / 2 - OPTICAL_SHIFT
-})
 const indexOf = (uid: string | null) => Math.max(0, props.projects.findIndex(project => project.uid === uid))
-const resetScroll = () => scroll.reset(measureStops(), indexOf(activeUid.value))
+const resetScroll = () => scroll.reset(props.projects.map(({ uid }) => offsetOf(uid)), indexOf(activeUid.value))
 
 function onWheel (event: WheelEvent) {
   if (isDragMode()) { return }
@@ -360,13 +352,21 @@ function onResize () {
   scatter?.resize()
 }
 
-/** Distance entre le haut de la liste et un projet */
+/**
+ * L'interligne des tags laisse plus de vide sous le texte qu'au-dessus : on descend le bloc d'autant (px).
+ * La page projet place son titre à la même hauteur (`.project .column-text-inner` dans `ArticleView.vue`)
+ */
+const OPTICAL_SHIFT = 6
+
+/** Défilement qui met un projet en place : son texte centré dans la bande ou, sur mobile, le projet en haut de l'écran */
 function offsetOf (uid: string) {
   const el = item(uid)
   const first = all('.project')[0]
   if (!el || !first) { return 0 }
   if (small) { return el.offsetTop - first.offsetTop }
-  return el.offsetTop - first.offsetTop + el.offsetHeight / 2 - 55
+  // C'est le milieu du lien qui compte, sans la marge au-dessus. La liste commence 55 px au-dessus du centre
+  const link = el.querySelector<HTMLElement>('a')!
+  return el.offsetTop - first.offsetTop + link.offsetTop + link.offsetHeight / 2 - 55 - OPTICAL_SHIFT
 }
 
 // --- Transitions
@@ -436,9 +436,8 @@ function enter ({ first, from, fromPath }: EnterContext) {
   }
   scatterDrawing(uid)
   scatter?.preload([...imagesOf(uid), ...all('.image-group img') as HTMLImageElement[]])
-  // Au retour d'un projet, la liste part de la hauteur du titre quitté ; sinon elle est déjà à sa place
-  const listY = isDragMode() || fromUid ? -Math.round(offsetOf(uid)) : -measureStops()[indexOf(uid)]!
-  gsap.set(wrapper.value, { y: small && !fromUid ? 0 : listY })
+  // La liste est déjà à sa place, à la hauteur du titre de la page projet
+  gsap.set(wrapper.value, { y: small && !fromUid ? 0 : -offsetOf(uid) })
   timeline.to(group(uid), { opacity: 1, duration: 0.3, ease: 'power1.in' }, start + 0.4)
 
   if (!isList(from)) {
@@ -448,14 +447,13 @@ function enter ({ first, from, fromPath }: EnterContext) {
 
   const items = all('.project')
   if (!isDragMode()) {
-    // L'image rejoint la position de la souris et, au retour d'un projet, son texte vient au centre de la bande
+    // L'image rejoint la position de la souris
     resetScroll()
     const at = start + (first ? 0.6 : 0.3)
     const duration = first ? 1.2 : 0.6
     const ease = first ? 'power1.inOut' : 'power1.out'
     timeline.add(() => {
       const offset = parallax()
-      if (fromUid) { gsap.to(wrapper.value, { y: -measureStops()[indexOf(uid)]!, duration, ease }) }
       gsap.to(all('.image-out'), { ...offset, duration, ease })
       gsap.to(all('.image-in'), { x: -offset.x, y: -offset.y, duration, ease })
     }, at)
@@ -503,7 +501,7 @@ function leave (to: ViewKind) {
   const timeline = gsap.timeline({ paused: true })
   const clicked = to === 'project' ? item(clickedUid.value) : null
   if (!small && clicked) {
-    timeline.to(wrapper.value, { y: -Math.round(offsetOf(clickedUid.value!)), duration: 0.6, ease: 'power1.out' }, 0)
+    timeline.to(wrapper.value, { y: -offsetOf(clickedUid.value!), duration: 0.6, ease: 'power1.out' }, 0)
   }
   timeline.to(all('.project'), { skewY: 0, duration: 0.3, ease: 'power1.out' }, 0)
   timeline.to(all('.image'), { x: 0, y: 0, duration: 0.6, ease: 'power1.out' }, 0)
