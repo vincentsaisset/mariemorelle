@@ -5,8 +5,6 @@ import { Draggable, SplitText, gsap } from '~/utils/gsap'
 import { clamp, rectQuad, toClipPath } from '~/utils/geometry'
 import type { Quad } from '~/utils/geometry'
 import { isBelow } from '~/utils/breakpoints'
-import { createColoring } from '~/utils/painting/coloring'
-import type { Coloring } from '~/utils/painting/coloring'
 import MainMenu from '~/components/MainMenu.vue'
 
 const props = defineProps<{ projects: Project[], heading: string }>()
@@ -63,46 +61,15 @@ const pointer = usePointer()
 /** Mode tactile : la liste se fait glisser au lieu de suivre la souris */
 const isDragMode = () => small || pointer.isTouch
 
-let coloring: Coloring | null = null
-let leaving = false
-
-/** Le dessin arrive au trait, puis se met en couleur. Faux si l'effet n'est pas disponible */
-function paint (uid: string) {
-  const target = group(uid)
-  if (!coloring || !target) { return false }
-  const images = imagesOf(uid)
-  const canvases = all('canvas', target) as HTMLCanvasElement[]
-  const layers = images.map((image, i) => ({ image, canvas: canvases[i]! }))
-  if (!coloring.play(uid, layers, () => target.classList.remove('painting'))) { return false }
-  target.classList.add('painting')
-  return true
-}
-
-/** Fait apparaître un dessin, ou le ramène s'il n'a pas fini de disparaître */
-function show (uid: string) {
-  const target = group(uid)
-  if (!target) { return }
-  const painted = Number(gsap.getProperty(target, 'opacity')) < 0.05 && paint(uid)
-  gsap.to(target, { opacity: 1, duration: painted ? 0 : 0.3, ease: 'power1.in', overwrite: true })
-}
-
-const imagesOf = (uid: string) => all('img', group(uid)) as HTMLImageElement[]
-
-/** Premier dessin de la page : attend qu'il soit chargé, sauf si on repart ou si un autre l'a remplacé */
-async function showFirst (uid: string) {
-  await coloring?.preload(imagesOf(uid))
-  if (!leaving && activeUid.value === uid) { show(uid) }
-}
-
 function reveal (uid: string) {
   if (uid === activeUid.value) { return }
   imageTimeline?.kill()
   imageTimeline = gsap.timeline()
   const hadImage = activeUid.value !== null
   if (hadImage) {
-    imageTimeline.to(all('.image-group').filter(el => el.dataset.uid !== uid), { opacity: 0, duration: 0.3, ease: 'power1.out', overwrite: true }, 0)
+    imageTimeline.to(all('.image-group').filter(el => el.dataset.uid !== uid), { opacity: 0, duration: 0.3, ease: 'power1.out' }, 0)
   }
-  imageTimeline.add(() => show(uid), hadImage ? 0.2 : 0)
+  imageTimeline.to(group(uid), { opacity: 1, duration: 0.3, ease: 'power1.in' }, hadImage ? 0.2 : 0)
   activeUid.value = uid
 }
 
@@ -295,7 +262,6 @@ function buildTitleRolls (lines: Element[]) {
 }
 
 function enter ({ first, from, fromPath }: EnterContext) {
-  leaving = false
   small = isBelow('xtraSmall')
   measure()
   split = new SplitText(all('.project-name'), { type: 'lines', linesClass: 'line', aria: 'none' })
@@ -326,10 +292,8 @@ function enter ({ first, from, fromPath }: EnterContext) {
   const uid = fromUid ?? props.projects[0]?.uid
   if (!uid) { return timeline }
   activeUid.value = uid
-  // Le dessin affiché en premier, puis les autres pour les survols
-  coloring?.preload([...imagesOf(uid), ...all('.image-group img') as HTMLImageElement[]])
   gsap.set(wrapper.value, { y: small && !fromUid ? 0 : -Math.round(offsetOf(uid)) })
-  timeline.add(() => { showFirst(uid) }, start + 0.4)
+  timeline.to(group(uid), { opacity: 1, duration: 0.3, ease: 'power1.in' }, start + 0.4)
 
   if (!isList(from)) {
     timeline.add(menu.value!.enter(), start + 0.4)
@@ -386,8 +350,6 @@ function enter ({ first, from, fromPath }: EnterContext) {
 }
 
 function leave (to: ViewKind) {
-  leaving = true
-  imageTimeline?.kill()
   hoverTimeline?.kill()
   hoveredTitle.value = null
   stopFollow()
@@ -412,7 +374,7 @@ function leave (to: ViewKind) {
   }
 
   const groups = all('.image-group')
-  timeline.to(groups, { opacity: 0, duration: 0.5, ease: 'power1.out', overwrite: 'auto' }, 1.1)
+  timeline.to(groups, { opacity: 0, duration: 0.5, ease: 'power1.out' }, 1.1)
   timeline.to(groups, { scale: to === 'project' ? 1.2 : 0.8, duration: 0.8, ease: 'power1.in' }, 0.9)
 
   if (!isList(to)) {
@@ -426,19 +388,13 @@ function leave (to: ViewKind) {
   return timeline
 }
 
-const renderColoring = (time: number) => coloring?.render(time)
-
 onMounted(() => {
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) { coloring = createColoring() }
-  gsap.ticker.add(renderColoring)
   gsap.ticker.add(render)
   window.addEventListener('resize', onResize)
 })
 useView({ enter, leave })
 onBeforeUnmount(() => {
   gsap.ticker.remove(render)
-  gsap.ticker.remove(renderColoring)
-  coloring?.dispose()
   window.removeEventListener('resize', onResize)
   hoverTimeline?.kill()
   imageTimeline?.kill()
@@ -455,11 +411,9 @@ onBeforeUnmount(() => {
       <div class="shape-background" />
       <div v-for="project in projects" :key="project.uid" class="image-group" :data-uid="project.uid">
         <div class="image-mask">
-          <img class="image image-in" :src="project.background" alt="" width="560" height="560" crossorigin="anonymous">
-          <canvas class="image image-in" />
+          <img class="image image-in" :src="project.background" alt="" width="560" height="560">
         </div>
-        <img class="image image-out" :src="project.foreground" alt="" width="560" height="560" crossorigin="anonymous">
-        <canvas class="image image-out" />
+        <img class="image image-out" :src="project.foreground" alt="" width="560" height="560">
       </div>
     </div>
 
@@ -530,12 +484,6 @@ onBeforeUnmount(() => {
   left: var(--image-left);
   width: var(--image);
   height: var(--image);
-}
-
-/* Le canvas remplace le dessin le temps de sa mise en couleur */
-.image-group:not(.painting) canvas,
-.painting img {
-  visibility: hidden;
 }
 
 .projects-wrapper {
