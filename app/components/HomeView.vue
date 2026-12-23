@@ -5,6 +5,7 @@ import { Draggable, SplitText, gsap } from '~/utils/gsap'
 import { clamp, rectQuad, toClipPath } from '~/utils/geometry'
 import type { Quad } from '~/utils/geometry'
 import { isBelow } from '~/utils/breakpoints'
+import { createScatter } from '~/utils/painting/scatter'
 import MainMenu from '~/components/MainMenu.vue'
 
 const props = defineProps<{ projects: Project[], heading: string }>()
@@ -61,6 +62,34 @@ const pointer = usePointer()
 /** Mode tactile : la liste se fait glisser au lieu de suivre la souris */
 const isDragMode = () => small || pointer.isTouch
 
+// Le pointeur disperse le dessin affiché, comme de l'eau sur de l'encre
+let scatter: ReturnType<typeof createScatter> = null
+const imagesOf = (uid: string) => all('img', group(uid)) as HTMLImageElement[]
+
+function scatterDrawing (uid: string) {
+  const target = group(uid)
+  if (!scatter || !target) { return }
+  target.classList.remove('scattered')
+  const canvases = all('canvas', target) as HTMLCanvasElement[]
+  scatter.setLayers(imagesOf(uid).map((image, i) => ({
+    image,
+    canvas: canvases[i]!,
+    // L'arrière-plan est aplati sur le gris de la bande
+    paperTone: i === 0 ? 245 / 255 : 1,
+    offset: () => ({ x: Number(gsap.getProperty(image, 'x')), y: Number(gsap.getProperty(image, 'y')) }),
+  })), wet => target.classList.toggle('scattered', wet))
+}
+
+function onPointerMove (event: PointerEvent) {
+  if (!scatter || !activeUid.value) { return }
+  if (event.pointerType === 'touch' || isTransitioning()) { scatter.release(); return }
+  const canvas = group(activeUid.value)!.querySelector<HTMLElement>('canvas')!
+  scatter.move(event.clientX - canvas.offsetLeft, event.clientY - canvas.offsetTop)
+}
+
+const releaseScatter = () => scatter?.release()
+const renderScatter = (time: number) => scatter?.render(time)
+
 function reveal (uid: string) {
   if (uid === activeUid.value) { return }
   imageTimeline?.kill()
@@ -71,6 +100,7 @@ function reveal (uid: string) {
   }
   imageTimeline.to(group(uid), { opacity: 1, duration: 0.3, ease: 'power1.in' }, hadImage ? 0.2 : 0)
   activeUid.value = uid
+  scatterDrawing(uid)
 }
 
 /** Côté d'entrée : `pointerenter` précède `pointermove`, `pointer` contient donc encore la position d'avant l'entrée */
@@ -227,6 +257,7 @@ function onResize () {
   }
   draggable?.applyBounds(root.value!)
   checkDraggable()
+  scatter?.resize()
 }
 
 /** Distance entre le haut de la liste et un projet */
@@ -292,6 +323,8 @@ function enter ({ first, from, fromPath }: EnterContext) {
   const uid = fromUid ?? props.projects[0]?.uid
   if (!uid) { return timeline }
   activeUid.value = uid
+  scatterDrawing(uid)
+  scatter?.preload([...imagesOf(uid), ...all('.image-group img') as HTMLImageElement[]])
   gsap.set(wrapper.value, { y: small && !fromUid ? 0 : -Math.round(offsetOf(uid)) })
   timeline.to(group(uid), { opacity: 1, duration: 0.3, ease: 'power1.in' }, start + 0.4)
 
@@ -350,6 +383,7 @@ function enter ({ first, from, fromPath }: EnterContext) {
 }
 
 function leave (to: ViewKind) {
+  releaseScatter()
   hoverTimeline?.kill()
   hoveredTitle.value = null
   stopFollow()
@@ -389,12 +423,20 @@ function leave (to: ViewKind) {
 }
 
 onMounted(() => {
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) { scatter = createScatter() }
+  window.addEventListener('pointermove', onPointerMove)
+  document.documentElement.addEventListener('pointerleave', releaseScatter)
   gsap.ticker.add(render)
+  gsap.ticker.add(renderScatter)
   window.addEventListener('resize', onResize)
 })
 useView({ enter, leave })
 onBeforeUnmount(() => {
+  window.removeEventListener('pointermove', onPointerMove)
+  document.documentElement.removeEventListener('pointerleave', releaseScatter)
   gsap.ticker.remove(render)
+  gsap.ticker.remove(renderScatter)
+  scatter?.dispose()
   window.removeEventListener('resize', onResize)
   hoverTimeline?.kill()
   imageTimeline?.kill()
@@ -411,9 +453,11 @@ onBeforeUnmount(() => {
       <div class="shape-background" />
       <div v-for="project in projects" :key="project.uid" class="image-group" :data-uid="project.uid">
         <div class="image-mask">
-          <img class="image image-in" :src="project.background" alt="" width="560" height="560">
+          <img class="image image-in" :src="project.background" alt="" width="560" height="560" crossorigin="anonymous">
+          <canvas class="image image-in spill" />
         </div>
-        <img class="image image-out" :src="project.foreground" alt="" width="560" height="560">
+        <img class="image image-out" :src="project.foreground" alt="" width="560" height="560" crossorigin="anonymous">
+        <canvas class="image image-out spill" />
       </div>
     </div>
 
@@ -484,6 +528,21 @@ onBeforeUnmount(() => {
   left: var(--image-left);
   width: var(--image);
   height: var(--image);
+}
+
+/* Remplace le dessin tant qu'il est dispersé. Il déborde, comme le pigment (`SPILL` dans `scatter.ts`) */
+.spill {
+  --spill: calc(var(--image) * 0.2);
+
+  top: calc(var(--image-top) - var(--spill));
+  left: calc(var(--image-left) - var(--spill));
+  width: calc(var(--image) + 2 * var(--spill));
+  height: calc(var(--image) + 2 * var(--spill));
+}
+
+.image-group:not(.scattered) canvas,
+.scattered img {
+  visibility: hidden;
 }
 
 .projects-wrapper {
