@@ -216,7 +216,14 @@ function onProjectLeave (uid: string) {
   if (!isTransitioning()) { unroll(uid) }
 }
 
-function onProjectClick (uid: string) {
+function onProjectClick (uid: string, event: MouseEvent) {
+  // Un clic hors du projet actif l'amène au centre. Le clavier et l'ouverture dans un onglet suivent le lien
+  const plain = event.detail > 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+  if (plain && !isDragMode() && indexOf(uid) !== scroll.targetIndex()) {
+    event.preventDefault()
+    if (!isTransitioning()) { scroll.goTo(indexOf(uid)) }
+    return
+  }
   clickedUid.value = uid
   reveal(uid)
 }
@@ -570,7 +577,7 @@ onBeforeUnmount(() => {
             @pointerenter="onProjectEnter(project.uid, $event)"
             @pointerleave="onProjectLeave(project.uid)"
             @focus="onProjectFocus(project.uid, $event)"
-            @click="onProjectClick(project.uid)"
+            @click.capture="onProjectClick(project.uid, $event)"
           >
             <div>
               <div class="project-title" :class="rolledTitles[project.uid] && `from-${rolledTitles[project.uid]}`">

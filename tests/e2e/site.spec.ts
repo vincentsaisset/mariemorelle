@@ -37,6 +37,12 @@ test('le défilement de l’accueil finit sur un projet centré', async ({ page,
   await expect.poll(async () => (await offsets()).at(-1)).toBe(0)
   await page.keyboard.press('Home')
   await expect.poll(async () => (await offsets())[0]).toBe(0)
+  // Un clic sur un autre projet l'amène au centre, un second l'ouvre
+  await page.locator('.project a').nth(2).click()
+  await expect.poll(async () => (await offsets())[2]).toBe(0)
+  await expect(page).toHaveURL(/\/$/)
+  await page.locator('.project a').nth(2).click()
+  await expect(page).toHaveURL(/\/projet\//)
 })
 
 test('le carrousel boucle au clavier', async ({ page }) => {
