@@ -124,7 +124,8 @@ const scroll = createSnapScroll()
 /** Projet dont le titre est en semi-gras au centre, une fois la liste presque arrêtée */
 let centeredUid: string | null = null
 let hoveredUid: string | null = null
-let bandOpen = false
+/** Projet actif survolé, liste arrêtée : la bande s'ouvre et un chevron invite à entrer */
+const openUid = ref<string | null>(null)
 
 /** L'interligne des tags laisse plus de vide sous le texte qu'au-dessus : on descend le bloc d'autant (px) */
 const OPTICAL_SHIFT = 6
@@ -169,15 +170,15 @@ function unroll (uid: string | null) {
   if (uid && uid !== centeredUid && uid !== hoveredUid) { Reflect.deleteProperty(rolledTitles.value, uid) }
 }
 function resetTitles () {
-  centeredUid = hoveredUid = null
+  centeredUid = hoveredUid = openUid.value = null
   rolledTitles.value = {}
 }
 
 /** La bande s'ouvre quand la souris est sur le titre centré, liste arrêtée */
 function updateBand () {
   const open = scroll.isResting() && hoveredUid !== null && hoveredUid === activeUid.value
-  if (open === bandOpen) { return }
-  bandOpen = open
+  if (open === (openUid.value !== null)) { return }
+  openUid.value = open ? hoveredUid : null
   const { p1, p2, p3, p4 } = open ? hovered : rest
   const [first, second] = open ? ['power3.out', 'power3.in'] : ['power1.in', 'power1.out']
   hoverTimeline?.kill()
@@ -349,7 +350,7 @@ function onResize () {
   measure()
   if (!isTransitioning()) {
     hoverTimeline?.kill()
-    bandOpen = false
+    openUid.value = null
     setQuad(rest)
     if (follow && !isDragMode()) { resetScroll() }
     if (small && activeUid.value) { gsap.set(wrapper.value, { y: -offsetOf(activeUid.value) }) }
@@ -574,7 +575,7 @@ onBeforeUnmount(() => {
 
     <nav ref="wrapper" class="projects-wrapper" aria-label="Projets">
       <ul class="projects">
-        <li v-for="project in projects" :key="project.uid" class="project" :data-uid="project.uid">
+        <li v-for="project in projects" :key="project.uid" class="project" :class="{ open: project.uid === openUid }" :data-uid="project.uid">
           <NuxtLink
             :to="projectPath(project.uid)"
             @pointerenter="onProjectEnter(project.uid, $event)"
@@ -684,6 +685,33 @@ onBeforeUnmount(() => {
   display: block;
 }
 
+/* Chevron du projet actif survolé, à hauteur de la première ligne du titre. Il s'approche en apparaissant */
+.project a::before {
+  position: absolute;
+  top: 13px;
+  left: -30px;
+  width: 10px;
+  height: 10px;
+  border: solid var(--black);
+  border-width: 2px 2px 0 0;
+  opacity: 0;
+  content: '';
+  pointer-events: none;
+  transform: translateX(-14px) rotate(45deg);
+  transition: opacity 0.3s var(--ease-out-quad), transform 0.5s var(--ease-out-quint);
+}
+
+.project.open a::before {
+  opacity: 1;
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project a::before {
+    transform: rotate(45deg);
+  }
+}
+
 /* Le semi-gras déborde à droite du maigre : la ligne s'élargit sans changer la mise en page */
 .project-title :deep(.line) {
   margin-right: -60px;
@@ -753,6 +781,10 @@ onBeforeUnmount(() => {
 @media only screen and (max-width: 1024px) {
   .projects {
     width: 38.8889%;
+  }
+
+  .project a::before {
+    top: 10px;
   }
 }
 

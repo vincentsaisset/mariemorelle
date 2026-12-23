@@ -106,6 +106,7 @@ export function createSnapScroll () {
     /** Arrêt le plus proche de la position affichée, et celui de la cible */
     index: () => nearest(position),
     targetIndex: () => nearest(target),
-    isResting: () => position === target && (idle > IDLE || locked),
+    /** Arrêté à l'œil : les derniers pixels ne comptent pas */
+    isResting: () => Math.abs(target - position) < 2 && (idle > IDLE || locked),
   }
 }
