@@ -32,6 +32,7 @@ Les tests e2e s'appuient sur les contenus réels de Prismic (nombre de projets, 
 - **Défilement** : la page ne défile pas (`html` fixe, `overflow: hidden`). Listes et textes bougent par `Draggable` ou selon la souris.
 - **Carrousel** (`ImageSlider.vue`) : glisser depuis les flèches à la souris ou au doigt, clavier, et molette au-dessus de 690 px. Au-dessus du texte d'un projet, la molette verticale fait défiler ce texte s'il dépasse l'écran ; sinon, et pour tout geste horizontal, elle change de visuel. `app/utils/wheel-steps.ts` limite un geste à une image, inertie du trackpad comprise.
 - **Aquarelle** (`PaintingCanvas.vue`, About et 404) : WebGL 2, avec repli sur un pinceau en canvas 2D. Sur About, un masque fourni par Prismic la limite aux bulles.
+- **Dispersion** (`scatter.ts`, accueil) : la souris chasse le dessin affiché, qui se reforme ensuite. WebGL 2 ; sans lui, au doigt ou en animations réduites, le dessin reste intact. Des canvas remplacent les images le temps de l'effet (classe `scattered`) ; leur marge `--spill` doit suivre `SPILL`.
 - Points de rupture : 400, 690, 1024 et 1200 px, dans `app/utils/breakpoints.ts` et repris en dur dans les media queries CSS. Modifier les deux ensemble.
 
 ## Hébergement et mise en ligne
