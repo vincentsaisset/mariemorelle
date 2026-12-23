@@ -72,16 +72,92 @@ void main () {
   color = vec4(chased, water, shift);
 }`
 
+/** Teinte d'un point du dessin */
+const TONE = `
+uniform sampler2D drawing;
+
+// Vue sur le papier : un noir transparent est un gris
+float brightness (vec4 paint) {
+  return max(paint.r, max(paint.g, paint.b)) + 1.0 - paint.a;
+}
+
+float toneAt (ivec2 at) {
+  return brightness(texelFetch(drawing, clamp(at, ivec2(0), textureSize(drawing, 0) - 1), 0));
+}
+`
+
+/** Réduction à laquelle se mesure la densité des points : 32 pixels */
+const HALFTONE_LEVEL = 5
+/** Nombre de zones de 32 pixels tramées à partir duquel un dessin l'est */
+const HALFTONE_ZONES = 20
+
+/** Repère les points noirs qui ressemblent à ceux d'une trame. */
+const HALFTONE = `${FRAGMENT_HEADER}${TONE}
+// Une trame de points noirs est un gris, pas du trait : chaque point est isolé, et en a d'autres en diagonale, à 5 pixels.
+// x : le point peut en faire partie, y : il en fait sûrement partie, avec ses quatre voisins et du blanc autour
+vec2 halftoneAt (ivec2 here) {
+  ivec2 dot = here;
+  float darkest = 2.0;
+  for (int x = -2; x <= 2; x++) {
+    for (int y = -2; y <= 2; y++) {
+      float value = toneAt(here + ivec2(x, y)) + 0.02 * float(x * x + y * y);
+      if (value < darkest) { darkest = value; dot = here + ivec2(x, y); }
+    }
+  }
+  // Le milieu du point, et non son pixel le plus sombre
+  vec2 middle = vec2(0.0);
+  float total = 0.001;
+  for (int x = -2; x <= 2; x++) {
+    for (int y = -2; y <= 2; y++) {
+      float weight = max(0.8 - toneAt(dot + ivec2(x, y)), 0.0);
+      middle += vec2(x, y) * weight;
+      total += weight;
+    }
+  }
+  dot += ivec2(round(middle / total));
+  // Un trait voisin peut toucher le tour du point, mais un trait qui le traverse en ressort en face
+  bool blocked[16];
+  int touching = 0;
+  float around = 1.0;
+  for (int i = 0; i < 16; i++) {
+    float angle = float(i) * 0.3927;
+    float value = toneAt(dot + ivec2(round(vec2(cos(angle), sin(angle)) * 3.6)));
+    around = min(around, value);
+    blocked[i] = value < 0.5;
+    if (blocked[i]) { touching++; }
+  }
+  if (touching > 7) { return vec2(0.0); }
+  for (int i = 0; i < 8; i++) {
+    if (blocked[i] && blocked[i + 8]) { return vec2(0.0); }
+  }
+  int others = 0;
+  for (int corner = 0; corner < 4; corner++) {
+    if (blocked[corner * 4 + 2]) { continue; }
+    ivec2 other = dot + ivec2(corner == 0 || corner == 3 ? 5 : -5, corner < 2 ? 5 : -5);
+    float nearest = 1.0;
+    for (int x = -1; x <= 1; x++) {
+      for (int y = -1; y <= 1; y++) { nearest = min(nearest, toneAt(other + ivec2(x, y))); }
+    }
+    if (nearest < 0.5) { others++; }
+  }
+  bool likely = others >= (touching > 0 ? 2 : 1);
+  bool certain = others == 4 && around > 0.75 && toneAt(dot) < 0.5;
+  return vec2(likely, certain);
+}
+
+void main () {
+  ivec2 here = ivec2(gl_FragCoord.xy);
+  color = vec4(toneAt(here) < 0.95 ? halftoneAt(here) : vec2(0.0), 0.0, 1.0);
+}`
+
 /**
  * La part d'encre noire d'un point du dessin. Au bord d'un trait, un ton est un mélange d'encre et de la couleur voisine :
  * il est comparé au ton le plus clair des environs. Le trait ne contient que du noir, tout le reste est de la couleur.
  */
-const INK = `${FRAGMENT_HEADER}
-uniform sampler2D drawing;
-
-float brightness (vec4 paint) {
-  return max(paint.r, max(paint.g, paint.b)) / max(paint.a, 0.001);
-}
+const INK = `${FRAGMENT_HEADER}${TONE}
+uniform sampler2D halftone;
+/** 1 pour un dessin tramé */
+uniform float part;
 
 void main () {
   ivec2 here = ivec2(gl_FragCoord.xy);
@@ -89,6 +165,7 @@ void main () {
   vec4 whole = texelFetch(drawing, here, 0);
   float tone = brightness(whole);
   float nearInk = 0.0;
+  float deepest = 1.0;
   float light = 0.0;
   float total = 0.0;
   for (int x = -4; x <= 4; x++) {
@@ -97,15 +174,20 @@ void main () {
       if (away > 18) { continue; }
       vec4 other = texelFetch(drawing, clamp(here + ivec2(x, y), ivec2(0), last), 0);
       float value = brightness(other);
-      if (away <= 5) { nearInk = max(nearInk, other.a * (1.0 - smoothstep(${INK_DARK}, ${INK_LIGHT}, value))); }
-      float weight = other.a * pow(min(value, 1.0), 8.0) + 0.00001;
+      if (away <= 5) { deepest = min(deepest, value); }
+      if (away <= 5) { nearInk = max(nearInk, 1.0 - smoothstep(${INK_DARK}, ${INK_LIGHT}, value)); }
+      float weight = pow(min(value, 1.0), 8.0) + 0.00001;
       light += value * weight;
       total += weight;
     }
   }
   light /= total;
   float mixed = clamp((light - tone) / max(light - ${INK_DARK}, 0.1), 0.0, 1.0) * nearInk;
-  float ink = max(mixed, 1.0 - smoothstep(${INK_DARK}, ${INK_LIGHT}, tone)) * whole.a;
+  float ink = min(max(mixed, 1.0 - smoothstep(${INK_DARK}, ${INK_LIGHT}, tone)), whole.a);
+  // Quelques points épars restent du trait : une trame en couvre toute une zone
+  ink *= 1.0 - texelFetch(halftone, here, 0).r * smoothstep(0.01, 0.03, textureLod(halftone, uv, ${HALFTONE_LEVEL}.0).g);
+  // Un dessin tramé est numérique : son trait est d'un noir pur, contrairement au grain de ses ombres et aux dessins scannés
+  ink *= 1.0 - part * smoothstep(0.04, 0.1, deepest);
   color = vec4(min(whole.rgb / max(whole.a, 0.001), 0.08) * ink, ink);
 }`
 
@@ -228,6 +310,7 @@ export function createScatter () {
   if (!gl || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) { return null }
   const simulation = createProgram(gl, SIMULATION, 'dispersion')
   const display = createProgram(gl, DISPLAY, 'dessin dispersé')
+  const halftone = createProgram(gl, HALFTONE, 'repérage des trames')
   const ink = createProgram(gl, INK, 'repérage du trait')
   const mask = createProgram(gl, MASK, 'retrait du trait')
   const split = createProgram(gl, SPLIT, 'séparation du trait')
@@ -287,6 +370,19 @@ export function createScatter () {
     return texture
   }
 
+  /** Nombre de zones couvertes par une trame */
+  function countHalftone (texture: WebGLTexture, width: number, height: number) {
+    const columns = Math.max(1, width >> HALFTONE_LEVEL)
+    const rows = Math.max(1, height >> HALFTONE_LEVEL)
+    const pixels = new Uint8Array(columns * rows * 4)
+    const framebuffer = gl!.createFramebuffer()
+    gl!.bindFramebuffer(gl!.FRAMEBUFFER, framebuffer)
+    gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT0, gl!.TEXTURE_2D, texture, HALFTONE_LEVEL)
+    gl!.readPixels(0, 0, columns, rows, gl!.RGBA, gl!.UNSIGNED_BYTE, pixels)
+    gl!.deleteFramebuffer(framebuffer)
+    return pixels.filter((value, i) => i % 4 === 1 && value > 0.09 * 255).length
+  }
+
   async function load (image: HTMLImageElement) {
     await image.decode()
     // Décodé hors du fil principal, pour ne pas saccader les animations en cours
@@ -296,14 +392,16 @@ export function createScatter () {
       gl!.activeTexture(gl!.TEXTURE0)
       const drawing = createTexture(gl!.LINEAR)
       gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA8, gl!.RGBA, gl!.UNSIGNED_BYTE, bitmap)
-      const inks = bake(ink, { drawing }, 0, width, height)
+      const dots = bake(halftone, { drawing }, 0, width, height)
+      const halftoned = countHalftone(dots, width, height) >= HALFTONE_ZONES
+      const inks = bake(ink, { drawing, halftone: dots }, halftoned ? 1 : 0, width, height)
       const bare = bake(mask, { drawing, inks }, 0, width, height)
       const kept = bake(mask, { drawing, inks }, 1, width, height)
       textures.set(image, {
         paints: bake(split, { drawing, inks, bare, kept }, 0, width, height),
         lines: bake(split, { drawing, inks, bare, kept }, 1, width, height),
       })
-      for (const texture of [drawing, inks, bare, kept]) { gl!.deleteTexture(texture) }
+      for (const texture of [drawing, dots, inks, bare, kept]) { gl!.deleteTexture(texture) }
     }
     bitmap.close()
   }
