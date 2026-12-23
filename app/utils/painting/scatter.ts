@@ -93,7 +93,7 @@ const HALFTONE_ZONES = 20
 
 /** Repère les points noirs qui ressemblent à ceux d'une trame. */
 const HALFTONE = `${FRAGMENT_HEADER}${TONE}
-// Une trame de points noirs est un gris, pas du trait : chaque point est isolé, et en a d'autres en diagonale, à 5 pixels.
+// Dans une trame, chaque point noir est isolé, et en a d'autres en diagonale, à 5 pixels.
 // x : le point peut en faire partie, y : il en fait sûrement partie, avec ses quatre voisins et du blanc autour
 vec2 halftoneAt (ivec2 here) {
   ivec2 dot = here;
@@ -184,10 +184,11 @@ void main () {
   light /= total;
   float mixed = clamp((light - tone) / max(light - ${INK_DARK}, 0.1), 0.0, 1.0) * nearInk;
   float ink = min(max(mixed, 1.0 - smoothstep(${INK_DARK}, ${INK_LIGHT}, tone)), whole.a);
-  // Quelques points épars restent du trait : une trame en couvre toute une zone
-  ink *= 1.0 - texelFetch(halftone, here, 0).r * smoothstep(0.01, 0.03, textureLod(halftone, uv, ${HALFTONE_LEVEL}.0).g);
   // Un dessin tramé est numérique : son trait est d'un noir pur, contrairement au grain de ses ombres et aux dessins scannés
   ink *= 1.0 - part * smoothstep(0.04, 0.1, deepest);
+  // La trame reste en place avec le trait, jusqu'à ses points les plus clairs
+  float dots = texelFetch(halftone, here, 0).r * smoothstep(0.01, 0.03, textureLod(halftone, uv, ${HALFTONE_LEVEL}.0).g);
+  ink = min(max(ink, dots * (1.0 - tone)), whole.a);
   color = vec4(min(whole.rgb / max(whole.a, 0.001), 0.08) * ink, ink);
 }`
 
