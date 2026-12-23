@@ -19,6 +19,32 @@ test('l’accueil mène à un projet, puis y revient', async ({ page }) => {
   await expect(page.locator('.view')).toHaveCount(1)
 })
 
+test('le défilement de l’accueil finit sur un projet centré', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'au doigt, la liste se fait glisser')
+  await page.goto('/')
+  await page.waitForTimeout(500)
+  await settled(page)
+  // Écart entre le milieu de l'écran et chaque projet, corrigé du décalage optique (`OPTICAL_SHIFT`)
+  const offsets = () => page.locator('.project a').evaluateAll(links => links.map((link) => {
+    const { top, height } = link.getBoundingClientRect()
+    return Math.round(top + height / 2 - window.innerHeight / 2 - 6)
+  }))
+  await expect.poll(async () => (await offsets())[0]).toBe(0)
+  await page.mouse.move(1000, 200)
+  await page.mouse.wheel(0, 40)
+  await expect.poll(async () => (await offsets())[1]).toBe(0)
+  await page.mouse.wheel(0, 5000)
+  await expect.poll(async () => (await offsets()).at(-1)).toBe(0)
+  await page.keyboard.press('Home')
+  await expect.poll(async () => (await offsets())[0]).toBe(0)
+  // Un clic sur un autre projet l'amène au centre, un second l'ouvre
+  await page.locator('.project a').nth(2).click()
+  await expect.poll(async () => (await offsets())[2]).toBe(0)
+  await expect(page).toHaveURL(/\/$/)
+  await page.locator('.project a').nth(2).click()
+  await expect(page).toHaveURL(/\/projet\//)
+})
+
 test('le carrousel boucle au clavier', async ({ page }) => {
   await page.goto('/projet/causette')
   await page.waitForTimeout(500)

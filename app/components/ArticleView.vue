@@ -209,6 +209,14 @@ defineExpose({
   padding: 60px 20px;
 }
 
+/* Le titre arrive à la hauteur du projet actif de l'accueil : 11,5px au-dessus du centre (`OPTICAL_SHIFT` dans `HomeView.vue`) */
+@media only screen and (min-width: 691px) {
+  .project .column-text-inner {
+    padding-top: 48.5px;
+    padding-bottom: 71.5px;
+  }
+}
+
 .article-header {
   position: relative;
   padding: 40px 0 5px;
