@@ -5,12 +5,16 @@ import { Draggable, SplitText, gsap } from '~/utils/gsap'
 import { clamp, rectQuad, toClipPath } from '~/utils/geometry'
 import type { Quad } from '~/utils/geometry'
 import { isBelow } from '~/utils/breakpoints'
+import { createBandWash } from '~/utils/painting/band-wash'
+import { cutPaper } from '~/utils/painting/cut-paper'
+import { projectColors } from '~/utils/project-colors'
 import MainMenu from '~/components/MainMenu.vue'
 
 const props = defineProps<{ projects: Project[], heading: string }>()
 
 const root = useTemplateRef<HTMLElement>('root')
 const shape = useTemplateRef<HTMLElement>('shape')
+const washCanvas = useTemplateRef<HTMLCanvasElement>('washCanvas')
 const wrapper = useTemplateRef<HTMLElement>('wrapper')
 const menu = useTemplateRef<InstanceType<typeof MainMenu>>('menu')
 
@@ -61,6 +65,39 @@ const pointer = usePointer()
 /** Mode tactile : la liste se fait glisser au lieu de suivre la souris */
 const isDragMode = () => small || pointer.isTouch
 
+// Lavis de la bande, à la couleur du projet affiché
+let wash: ReturnType<typeof createBandWash> = null
+let leaving = false
+const cuts = new Map<string, Promise<void>>()
+
+/** Retire le fond gris du dessin d'arrière-plan, qui cacherait la couleur */
+function cut (uid: string) {
+  if (!cuts.has(uid)) {
+    const target = group(uid)!
+    cuts.set(uid, cutPaper(target.querySelector('img')!, target.querySelector('canvas')!).then(() => { target.classList.add('cut') }))
+  }
+  return cuts.get(uid)!
+}
+
+/** La couleur part de la souris, ou du milieu de la bande au toucher et à l'arrivée sur la page */
+async function pour (uid: string, fromPointer: boolean) {
+  const origin = fromPointer
+    ? { x: pointer.x, y: pointer.y }
+    : { x: window.innerWidth * (small ? 0.5 : 0.35), y: window.innerHeight / 2 }
+  try { await cut(uid) } catch { return }
+  if (leaving || activeUid.value !== uid) { return }
+  wash?.pour(projectColors[uid] ?? '#f5f5f5', origin.x, origin.y)
+}
+
+async function cutAll (first: string) {
+  for (const uid of [first, ...props.projects.map(project => project.uid)]) {
+    if (leaving) { return }
+    await cut(uid).catch(() => {})
+  }
+}
+
+const renderWash = (time: number) => wash?.render(time)
+
 function reveal (uid: string) {
   if (uid === activeUid.value) { return }
   imageTimeline?.kill()
@@ -71,6 +108,7 @@ function reveal (uid: string) {
   }
   imageTimeline.to(group(uid), { opacity: 1, duration: 0.3, ease: 'power1.in' }, hadImage ? 0.2 : 0)
   activeUid.value = uid
+  if (wash) { pour(uid, !isDragMode()) }
 }
 
 /** Côté d'entrée : `pointerenter` précède `pointermove`, `pointer` contient donc encore la position d'avant l'entrée */
@@ -218,6 +256,7 @@ function onPointerDown (event: PointerEvent) {
 }
 
 function onResize () {
+  wash?.resize(window.innerWidth, window.innerHeight)
   small = isBelow('xtraSmall')
   measure()
   if (!isTransitioning()) {
@@ -294,6 +333,10 @@ function enter ({ first, from, fromPath }: EnterContext) {
   activeUid.value = uid
   gsap.set(wrapper.value, { y: small && !fromUid ? 0 : -Math.round(offsetOf(uid)) })
   timeline.to(group(uid), { opacity: 1, duration: 0.3, ease: 'power1.in' }, start + 0.4)
+  if (wash) {
+    timeline.add(() => { pour(uid, false) }, start + 0.4)
+    cutAll(uid)
+  }
 
   if (!isList(from)) {
     timeline.add(menu.value!.enter(), start + 0.4)
@@ -350,6 +393,7 @@ function enter ({ first, from, fromPath }: EnterContext) {
 }
 
 function leave (to: ViewKind) {
+  leaving = true
   hoverTimeline?.kill()
   hoveredTitle.value = null
   stopFollow()
@@ -373,6 +417,9 @@ function leave (to: ViewKind) {
     timeline.to(others.flatMap(el => all('.project-tags, .project-count', el)), { opacity: 0, duration: 0.5, ease: 'power1.out' }, 0.3)
   }
 
+  // La couleur s'étend avec la bande, puis se rince : la page suivante part du gris
+  if (wash) { timeline.to(wash.state, { strength: 0, duration: 0.6, ease: 'power1.inOut' }, 1.1) }
+
   const groups = all('.image-group')
   timeline.to(groups, { opacity: 0, duration: 0.5, ease: 'power1.out' }, 1.1)
   timeline.to(groups, { scale: to === 'project' ? 1.2 : 0.8, duration: 0.8, ease: 'power1.in' }, 0.9)
@@ -389,12 +436,17 @@ function leave (to: ViewKind) {
 }
 
 onMounted(() => {
+  wash = createBandWash(washCanvas.value!, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  wash?.resize(window.innerWidth, window.innerHeight)
+  gsap.ticker.add(renderWash)
   gsap.ticker.add(render)
   window.addEventListener('resize', onResize)
 })
 useView({ enter, leave })
 onBeforeUnmount(() => {
   gsap.ticker.remove(render)
+  gsap.ticker.remove(renderWash)
+  wash?.dispose()
   window.removeEventListener('resize', onResize)
   hoverTimeline?.kill()
   imageTimeline?.kill()
@@ -408,10 +460,13 @@ onBeforeUnmount(() => {
     <h1 class="visually-hidden">{{ heading }}</h1>
 
     <div ref="shape" class="shape" aria-hidden="true">
-      <div class="shape-background" />
+      <div class="shape-background">
+        <canvas ref="washCanvas" class="wash" />
+      </div>
       <div v-for="project in projects" :key="project.uid" class="image-group" :data-uid="project.uid">
         <div class="image-mask">
-          <img class="image image-in" :src="project.background" alt="" width="560" height="560">
+          <img class="image image-in" :src="project.background" alt="" width="560" height="560" crossorigin="anonymous">
+          <canvas class="image image-in" />
         </div>
         <img class="image image-out" :src="project.foreground" alt="" width="560" height="560">
       </div>
@@ -484,6 +539,18 @@ onBeforeUnmount(() => {
   left: var(--image-left);
   width: var(--image);
   height: var(--image);
+}
+
+.wash {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Le dessin sans son fond gris remplace l'image dès qu'il est prêt */
+.image-group:not(.cut) canvas,
+.cut .image-mask img {
+  visibility: hidden;
 }
 
 .projects-wrapper {

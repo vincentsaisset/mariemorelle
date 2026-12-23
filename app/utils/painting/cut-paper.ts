@@ -1,0 +1,53 @@
+/** Le gris de la bande (`--grey`), sur lequel les arrière-plans de l'accueil sont aplatis */
+const PAPER = 245
+/** Écart admis, pour la compression des images */
+const TOLERANCE = 3
+/** Distance au papier, en pixels de l'image, sous laquelle un pixel peut être un bord adouci */
+const EDGE = 2
+
+/**
+ * Recopie un dessin sans son fond gris, pour laisser voir la couleur de la bande derrière lui.
+ * Les blancs du dessin, plus clairs que le fond, restent blancs. Une image déjà détourée est recopiée telle quelle.
+ */
+export async function cutPaper (image: HTMLImageElement, canvas: HTMLCanvasElement) {
+  await image.decode()
+  const { naturalWidth: width, naturalHeight: height } = image
+  canvas.width = width
+  canvas.height = height
+  const context = canvas.getContext('2d', { willReadFrequently: true })!
+  context.drawImage(image, 0, 0)
+  const picture = context.getImageData(0, 0, width, height)
+  const { data } = picture
+
+  // 1 pour le papier, puis étendu aux pixels voisins, en ligne puis en colonne
+  const near = new Uint8Array(width * height)
+  for (let i = 0, p = 0; i < near.length; i++, p += 4) {
+    near[i] = Number(data[p + 3] === 255 && Math.abs(data[p]! - PAPER) <= TOLERANCE && Math.abs(data[p + 1]! - PAPER) <= TOLERANCE && Math.abs(data[p + 2]! - PAPER) <= TOLERANCE)
+  }
+  const spread = (source: Uint8Array, stride: number) => {
+    const result = source.slice()
+    for (let i = 0; i < source.length; i++) {
+      if (!source[i]) { continue }
+      for (let d = -EDGE; d <= EDGE; d++) {
+        const at = i + d * stride
+        if (at >= 0 && at < result.length) { result[at] = 1 }
+      }
+    }
+    return result
+  }
+  const edge = spread(spread(near, 1), width)
+
+  for (let i = 0, p = 0; i < near.length; i++, p += 4) {
+    if (near[i]) { data[p + 3] = 0; continue }
+    if (!edge[i]) { continue }
+    // Part du dessin dans un bord adouci : la plus petite qui explique la couleur du pixel
+    let alpha = 0
+    for (let c = 0; c < 3; c++) {
+      const value = data[p + c]!
+      alpha = Math.max(alpha, value < PAPER ? (PAPER - value) / PAPER : (value - PAPER) / (255 - PAPER))
+    }
+    for (let c = 0; c < 3; c++) { data[p + c] = PAPER + (data[p + c]! - PAPER) / alpha }
+    data[p + 3] = 255 * alpha
+  }
+  context.putImageData(picture, 0, 0)
+}
