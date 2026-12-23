@@ -1,7 +1,7 @@
 import { createProgram, FRAGMENT_HEADER, NOISE } from './shaders'
 
 /** Largeur du pinceau, en pixels d'un dessin affiché sur 560 px */
-const RADIUS = 46
+const RADIUS = 92
 /** Le pigment chassé peut sortir du dessin : marge autour de lui, en part de son côté. Reprise dans le CSS (`--spill`) */
 export const SPILL = 0.2
 /** Résolution de la simulation par rapport aux pixels CSS */
@@ -10,7 +10,7 @@ const STEP = 1 / 60
 const MAX_STEPS = 4
 const MAX_SEGMENTS = 12
 /** Au-delà, tout est revenu en place : le rendu s'arrête */
-const SETTLE_TIME = 7
+const SETTLE_TIME = 4
 
 /**
  * Un pas de la simulation, sur le modèle de celle d'About (`watercolor.ts`), mais l'eau y chasse le pigment.
@@ -39,7 +39,7 @@ void main () {
   vec4 d = texture(state, uv - across);
   vec4 near = max(max(a, b), max(c, d));
 
-  float water = mix(here.g, near.g, 0.35) * 0.98 - 0.0015;
+  float water = mix(here.g, near.g, 0.35) * 0.96 - 0.003;
   float chased = mix(here.r, max(here.r, near.r * 0.95), 0.35 * smoothstep(0.1, 0.6, near.g));
   vec2 shift = mix(here.ba, (a.ba + b.ba + c.ba + d.ba) * 0.25, 0.3);
 
@@ -62,8 +62,8 @@ void main () {
 
   // Une fois le papier sec, le dessin revient en place
   float dry = 1.0 - smoothstep(0.0, 0.25, water);
-  chased = clamp(chased - dry * ${(STEP / 1.6).toFixed(5)}, 0.0, 1.0);
-  shift *= mix(0.995, 0.965, dry);
+  chased = clamp(chased - dry * ${(STEP / 0.8).toFixed(5)}, 0.0, 1.0);
+  shift *= mix(0.99, 0.93, dry);
   float limit = 70.0 * unit;
   shift *= min(1.0, limit / max(length(shift), 0.001));
   color = vec4(chased, water, shift);
