@@ -12,8 +12,8 @@ const MAX_SEGMENTS = 12
 /** Au-delà, tout est revenu en place : le rendu s'arrête */
 const SETTLE_TIME = 4
 /** Clarté sous laquelle un ton est du trait, et au-dessus de laquelle il est de la couleur */
-const INK_DARK = 0.24
-const INK_LIGHT = 0.4
+const INK_DARK = 0.2
+const INK_LIGHT = 0.36
 
 /**
  * Un pas de la simulation, sur le modèle de celle d'About (`watercolor.ts`), mais l'eau y chasse le pigment.
@@ -72,36 +72,60 @@ void main () {
   color = vec4(chased, water, shift);
 }`
 
-/** Repère l'encre noire d'un dessin. `part` 0 : le dessin sans elle, 1 : là où il en reste quelque chose. */
-const MASK = `${FRAGMENT_HEADER}
+/**
+ * La part d'encre noire d'un point du dessin. Au bord d'un trait, un ton est un mélange d'encre et de la couleur voisine :
+ * il est comparé au ton le plus clair des environs. Le trait ne contient que du noir, tout le reste est de la couleur.
+ */
+const INK = `
 uniform sampler2D drawing;
-uniform float part;
 
-float ink (vec2 at) {
-  vec4 here = texture(drawing, at);
-  vec3 tone = here.rgb / max(here.a, 0.001);
-  return here.a * (1.0 - smoothstep(${INK_DARK}, ${INK_LIGHT}, max(tone.r, max(tone.g, tone.b))));
+float brightness (vec4 paint) {
+  return max(paint.r, max(paint.g, paint.b)) / max(paint.a, 0.001);
 }
 
-void main () {
-  // Déborde un peu du trait, pour ne pas laisser son halo dans la couleur
-  vec2 texel = 1.0 / vec2(textureSize(drawing, 0));
-  float most = 0.0;
-  for (int x = -3; x <= 3; x++) {
-    for (int y = -3; y <= 3; y++) {
-      if (x * x + y * y <= 10) { most = max(most, ink(uv + vec2(x, y) * texel)); }
+vec4 inkAt (vec2 at) {
+  ivec2 here = ivec2(at * vec2(textureSize(drawing, 0)));
+  ivec2 last = textureSize(drawing, 0) - 1;
+  vec4 whole = texelFetch(drawing, here, 0);
+  float tone = brightness(whole);
+  float nearInk = 0.0;
+  float light = 0.0;
+  float total = 0.0;
+  for (int x = -4; x <= 4; x++) {
+    for (int y = -4; y <= 4; y++) {
+      int away = x * x + y * y;
+      if (away > 18) { continue; }
+      vec4 other = texelFetch(drawing, clamp(here + ivec2(x, y), ivec2(0), last), 0);
+      float value = brightness(other);
+      if (away <= 5) { nearInk = max(nearInk, other.a * (1.0 - smoothstep(${INK_DARK}, ${INK_LIGHT}, value))); }
+      float weight = other.a * pow(min(value, 1.0), 8.0) + 0.00001;
+      light += value * weight;
+      total += weight;
     }
   }
-  float kept = 1.0 - smoothstep(0.05, 0.3, most);
-  color = mix(texture(drawing, uv) * kept, vec4(kept), part);
+  light /= total;
+  float mixed = clamp((light - tone) / max(light - ${INK_DARK}, 0.1), 0.0, 1.0) * nearInk;
+  float ink = max(mixed, 1.0 - smoothstep(${INK_DARK}, ${INK_LIGHT}, tone)) * whole.a;
+  return vec4(min(whole.rgb / max(whole.a, 0.001), 0.08) * ink, ink);
+}
+
+/** Sous un trait presque opaque, la couleur ne se lit plus */
+float keptUnder (float ink) { return 1.0 - smoothstep(0.5, 0.75, ink); }
+`
+
+/** Retire l'encre d'un dessin. `part` 0 : la couleur, là où elle se lit, 1 : où elle se lit. */
+const MASK = `${FRAGMENT_HEADER}${INK}
+uniform float part;
+
+void main () {
+  vec4 ink = inkAt(uv);
+  float kept = keptUnder(ink.a);
+  vec4 paint = clamp((texture(drawing, uv) - ink) / max(1.0 - ink.a, 0.01), 0.0, 1.0);
+  color = mix(paint * kept, vec4(kept), part);
 }`
 
-/**
- * Sépare le trait de la couleur. `part` 0 : la couleur, prolongée sous le trait par celle qui l'entoure.
- * 1 : le trait, soit ce qui manque à la couleur pour retrouver le dessin d'origine.
- */
-const SPLIT = `${FRAGMENT_HEADER}
-uniform sampler2D drawing;
+/** `part` 0 : la couleur, prolongée sous le trait par celle qui l'entoure. 1 : le trait, qui la complète pour retrouver le dessin. */
+const SPLIT = `${FRAGMENT_HEADER}${INK}
 uniform sampler2D bare;
 uniform sampler2D kept;
 uniform float part;
@@ -117,10 +141,7 @@ void main () {
   }
   paint = clamp(paint, 0.0, 1.0);
   vec4 whole = texture(drawing, uv);
-  // La petite constante évite de prendre un canal vide, comme le bleu d'un rouge pur, pour du trait
-  vec3 ratio = (whole.rgb + 1.02 - whole.a) / (paint.rgb + 1.02 - paint.a);
-  float ink = 1.0 - min(ratio.r, min(ratio.g, ratio.b));
-  ink = clamp(max(ink, (whole.a - paint.a) / max(1.0 - paint.a, 0.004)), 0.0, 1.0);
+  float ink = clamp(max(inkAt(uv).a, (whole.a - paint.a) / max(1.0 - paint.a, 0.004)), 0.0, 1.0);
   color = part < 0.5 ? paint : vec4(max(whole.rgb - paint.rgb * (1.0 - ink), 0.0), ink);
 }`
 
