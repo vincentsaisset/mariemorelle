@@ -416,10 +416,18 @@ function enter ({ first, from, fromPath }: EnterContext) {
     // Actif dès l'arrivée. Côté `top` : l'entrée décale la ligne vers le bas, rien ne doit se trouver au-dessus
     centeredUid = uid
     roll(uid, 'top')
+    if (!fromUid) {
+      // Le titre est encore masqué : sans transition, sinon on verrait sa copie grasse sortir puis revenir
+      const rolls = all('.roll, .roll-hover', item(uid))
+      for (const el of rolls) { el.style.transition = 'none' }
+      timeline.add(() => { for (const el of rolls) { el.style.transition = '' } }, start + 0.3)
+    }
   }
   scatterDrawing(uid)
   scatter?.preload([...imagesOf(uid), ...all('.image-group img') as HTMLImageElement[]])
-  gsap.set(wrapper.value, { y: small && !fromUid ? 0 : -Math.round(offsetOf(uid)) })
+  // Au retour d'un projet, la liste part de la hauteur du titre quitté ; sinon elle est déjà à sa place
+  const listY = isDragMode() || fromUid ? -Math.round(offsetOf(uid)) : -measureStops()[indexOf(uid)]!
+  gsap.set(wrapper.value, { y: small && !fromUid ? 0 : listY })
   timeline.to(group(uid), { opacity: 1, duration: 0.3, ease: 'power1.in' }, start + 0.4)
 
   if (!isList(from)) {
@@ -429,21 +437,16 @@ function enter ({ first, from, fromPath }: EnterContext) {
 
   const items = all('.project')
   if (!isDragMode()) {
-    // Le texte du projet vient au centre de la bande, et l'image rejoint la position de la souris
+    // L'image rejoint la position de la souris et, au retour d'un projet, son texte vient au centre de la bande
     resetScroll()
     const at = start + (first ? 0.6 : 0.3)
     const duration = first ? 1.2 : 0.6
     const ease = first ? 'power1.inOut' : 'power1.out'
     timeline.add(() => {
       const offset = parallax()
-      gsap.to(wrapper.value, { y: -measureStops()[indexOf(uid)]!, duration, ease })
+      if (fromUid) { gsap.to(wrapper.value, { y: -measureStops()[indexOf(uid)]!, duration, ease }) }
       gsap.to(all('.image-out'), { ...offset, duration, ease })
       gsap.to(all('.image-in'), { x: -offset.x, y: -offset.y, duration, ease })
-      if (first && items.length > 1) {
-        gsap.timeline()
-          .to(items, { skewY: 5, duration: 0.6, ease: 'power1.in' })
-          .to(items, { skewY: 0, duration: 0.6, ease: 'power1.in' })
-      }
     }, at)
     timeline.to({}, { duration }, at)
   }
