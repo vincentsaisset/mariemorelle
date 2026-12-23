@@ -11,6 +11,9 @@ const MAX_STEPS = 4
 const MAX_SEGMENTS = 12
 /** Au-delà, tout est revenu en place : le rendu s'arrête */
 const SETTLE_TIME = 4
+/** Clarté sous laquelle un ton est du trait, et au-dessus de laquelle il est de la couleur */
+const INK_DARK = 0.24
+const INK_LIGHT = 0.4
 
 /**
  * Un pas de la simulation, sur le modèle de celle d'About (`watercolor.ts`), mais l'eau y chasse le pigment.
@@ -69,10 +72,63 @@ void main () {
   color = vec4(chased, water, shift);
 }`
 
-/** Le dessin s'ouvre sous l'eau : net au loin, en lavis flou et plus dense sur le bord, absent au passage du pointeur. */
+/** Repère l'encre noire d'un dessin. `part` 0 : le dessin sans elle, 1 : là où il en reste quelque chose. */
+const MASK = `${FRAGMENT_HEADER}
+uniform sampler2D drawing;
+uniform float part;
+
+float ink (vec2 at) {
+  vec4 here = texture(drawing, at);
+  vec3 tone = here.rgb / max(here.a, 0.001);
+  return here.a * (1.0 - smoothstep(${INK_DARK}, ${INK_LIGHT}, max(tone.r, max(tone.g, tone.b))));
+}
+
+void main () {
+  // Déborde un peu du trait, pour ne pas laisser son halo dans la couleur
+  vec2 texel = 1.0 / vec2(textureSize(drawing, 0));
+  float most = 0.0;
+  for (int x = -3; x <= 3; x++) {
+    for (int y = -3; y <= 3; y++) {
+      if (x * x + y * y <= 10) { most = max(most, ink(uv + vec2(x, y) * texel)); }
+    }
+  }
+  float kept = 1.0 - smoothstep(0.05, 0.3, most);
+  color = mix(texture(drawing, uv) * kept, vec4(kept), part);
+}`
+
+/**
+ * Sépare le trait de la couleur. `part` 0 : la couleur, prolongée sous le trait par celle qui l'entoure.
+ * 1 : le trait, soit ce qui manque à la couleur pour retrouver le dessin d'origine.
+ */
+const SPLIT = `${FRAGMENT_HEADER}
+uniform sampler2D drawing;
+uniform sampler2D bare;
+uniform sampler2D kept;
+uniform float part;
+
+void main () {
+  vec4 paint = texture(bare, uv);
+  float cover = texture(kept, uv).r;
+  for (int level = 1; level <= 9; level++) {
+    float weight = textureLod(kept, uv, float(level)).r;
+    float share = (1.0 - cover) * min(weight * 2.0, 1.0);
+    paint += textureLod(bare, uv, float(level)) / max(weight, 0.002) * share;
+    cover += share;
+  }
+  paint = clamp(paint, 0.0, 1.0);
+  vec4 whole = texture(drawing, uv);
+  // La petite constante évite de prendre un canal vide, comme le bleu d'un rouge pur, pour du trait
+  vec3 ratio = (whole.rgb + 1.02 - whole.a) / (paint.rgb + 1.02 - paint.a);
+  float ink = 1.0 - min(ratio.r, min(ratio.g, ratio.b));
+  ink = clamp(max(ink, (whole.a - paint.a) / max(1.0 - paint.a, 0.004)), 0.0, 1.0);
+  color = part < 0.5 ? paint : vec4(max(whole.rgb - paint.rgb * (1.0 - ink), 0.0), ink);
+}`
+
+/** Le trait reste en place, la couleur s'ouvre sous l'eau : net au loin, en lavis flou et plus dense sur le bord, absent au passage du pointeur. */
 const DISPLAY = `${FRAGMENT_HEADER}${NOISE}
 uniform sampler2D state;
-uniform sampler2D drawing;
+uniform sampler2D paints;
+uniform sampler2D lines;
 uniform vec2 size;
 uniform float unit;
 /** Décalage du plan affiché, qui suit la souris */
@@ -80,9 +136,15 @@ uniform vec2 offset;
 /** Gris du papier déjà présent dans l'image, ou blanc si elle est détourée */
 uniform float paperTone;
 
-vec4 drawingAt (vec2 at, float level) {
+// Une couleur plus forte que son opacité donnerait des pixels parasites dans Safari
+vec4 over (vec4 line, vec4 paint) {
+  vec4 both = line + paint * (1.0 - line.a);
+  return vec4(min(both.rgb, both.a), both.a);
+}
+
+vec4 paintAt (vec2 at, float level) {
   vec2 inside = step(vec2(0.0), at) * step(at, vec2(1.0));
-  return textureLod(drawing, at, level) * inside.x * inside.y;
+  return textureLod(paints, at, level) * inside.x * inside.y;
 }
 
 void main () {
@@ -92,9 +154,13 @@ void main () {
   vec4 cell = texture(state, point / size);
   float box = size.x / ${(1 + 2 * SPILL).toFixed(2)};
   float loose = smoothstep(0.03, 0.55, cell.r);
-  // Dessin intact ici : rien d'autre à calculer
+  vec2 rest = local / box - ${SPILL.toFixed(2)};
+  vec2 within = step(vec2(0.0), rest) * step(rest, vec2(1.0));
+  vec4 line = textureLod(lines, rest, 0.0) * within.x * within.y;
+  // Couleur intacte ici : rien d'autre à calculer
   if (loose == 0.0) {
-    color = drawingAt((local - cell.ba) / box - ${SPILL.toFixed(2)}, 0.0);
+    vec4 still = paintAt((local - cell.ba) / box - ${SPILL.toFixed(2)}, 0.0);
+    color = over(line, still);
     return;
   }
   vec2 paper = point / unit;
@@ -106,11 +172,11 @@ void main () {
 
   float level = loose * 4.6;
   float spread = loose * 0.014;
-  vec4 paint = drawingAt(at, level) * 0.4;
-  paint += drawingAt(at + vec2(spread, spread * 0.4), level) * 0.15;
-  paint += drawingAt(at - vec2(spread, spread * 0.4), level) * 0.15;
-  paint += drawingAt(at + vec2(-spread * 0.4, spread), level) * 0.15;
-  paint += drawingAt(at - vec2(-spread * 0.4, spread), level) * 0.15;
+  vec4 paint = paintAt(at, level) * 0.4;
+  paint += paintAt(at + vec2(spread, spread * 0.4), level) * 0.15;
+  paint += paintAt(at - vec2(spread, spread * 0.4), level) * 0.15;
+  paint += paintAt(at + vec2(-spread * 0.4, spread), level) * 0.15;
+  paint += paintAt(at - vec2(-spread * 0.4, spread), level) * 0.15;
 
   float gone = smoothstep(0.4, 0.8, cell.r + (grain - 0.5) * 0.14 + (blotch - 0.5) * 0.3 * loose);
   float rim = loose * (1.0 - gone);
@@ -121,7 +187,7 @@ void main () {
   pigment = max(mix(vec3(luma), pigment, 1.0 + 0.6 * rim), 0.0);
   pigment = pow(pigment, vec3(1.0 + rim * (0.7 + (grain - 0.5) * 0.8)));
   float alpha = paint.a * (1.0 - gone);
-  color = vec4(min(pigment * paperTone, 1.0) * alpha, alpha);
+  color = over(line, vec4(min(pigment * paperTone, 1.0) * alpha, alpha));
 }`
 
 /** Un plan du dessin, et le canvas qui le remplace tant qu'il est dispersé */
@@ -132,13 +198,15 @@ export interface Layer {
   offset: () => { x: number, y: number }
 }
 
-/** L'eau disperse un dessin sous le pointeur, puis il se reforme. Renvoie `null` sans WebGL 2 ni textures flottantes. */
+/** L'eau disperse la couleur d'un dessin sous le pointeur, puis elle revient. Renvoie `null` sans WebGL 2 ni textures flottantes. */
 export function createScatter () {
   const source = document.createElement('canvas')
   const gl = source.getContext('webgl2', { antialias: false, depth: false })
   if (!gl || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) { return null }
   const simulation = createProgram(gl, SIMULATION, 'dispersion')
   const display = createProgram(gl, DISPLAY, 'dessin dispersé')
+  const mask = createProgram(gl, MASK, 'repérage du trait')
+  const split = createProgram(gl, SPLIT, 'séparation du trait')
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
   gl.enableVertexAttribArray(0)
@@ -156,7 +224,7 @@ export function createScatter () {
   let current = createTarget()
   let next = createTarget()
 
-  const textures = new Map<HTMLImageElement, WebGLTexture>()
+  const textures = new Map<HTMLImageElement, { paints: WebGLTexture, lines: WebGLTexture }>()
   const loading = new Map<HTMLImageElement, Promise<void>>()
   let disposed = false
   let layers: Layer[] = []
@@ -172,15 +240,45 @@ export function createScatter () {
   let wet = false
   let warm = false
 
+  /** Dessine dans une nouvelle texture de la taille du dessin */
+  function bake ({ program, uniform }: typeof mask, inputs: Record<string, WebGLTexture>, part: number, width: number, height: number) {
+    const texture = createTexture(gl!.LINEAR_MIPMAP_LINEAR)
+    gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA8, width, height, 0, gl!.RGBA, gl!.UNSIGNED_BYTE, null)
+    const framebuffer = gl!.createFramebuffer()
+    gl!.bindFramebuffer(gl!.FRAMEBUFFER, framebuffer)
+    gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT0, gl!.TEXTURE_2D, texture, 0)
+    gl!.viewport(0, 0, width, height)
+    gl!.useProgram(program)
+    Object.entries(inputs).forEach(([name, input], unit) => {
+      gl!.activeTexture(gl!.TEXTURE0 + unit)
+      gl!.bindTexture(gl!.TEXTURE_2D, input)
+      gl!.uniform1i(uniform(name), unit)
+    })
+    gl!.uniform1f(uniform('part'), part)
+    gl!.drawArrays(gl!.TRIANGLES, 0, 3)
+    gl!.deleteFramebuffer(framebuffer)
+    gl!.activeTexture(gl!.TEXTURE0)
+    gl!.bindTexture(gl!.TEXTURE_2D, texture)
+    gl!.generateMipmap(gl!.TEXTURE_2D)
+    return texture
+  }
+
   async function load (image: HTMLImageElement) {
     await image.decode()
     // Décodé hors du fil principal, pour ne pas saccader les animations en cours
     const bitmap = await createImageBitmap(image, { premultiplyAlpha: 'premultiply' })
     if (!disposed && !gl!.isContextLost()) {
-      const texture = createTexture(gl!.LINEAR_MIPMAP_LINEAR)
+      const { width, height } = bitmap
+      gl!.activeTexture(gl!.TEXTURE0)
+      const drawing = createTexture(gl!.LINEAR)
       gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA8, gl!.RGBA, gl!.UNSIGNED_BYTE, bitmap)
-      gl!.generateMipmap(gl!.TEXTURE_2D)
-      textures.set(image, texture)
+      const bare = bake(mask, { drawing }, 0, width, height)
+      const kept = bake(mask, { drawing }, 1, width, height)
+      textures.set(image, {
+        paints: bake(split, { drawing, bare, kept }, 0, width, height),
+        lines: bake(split, { drawing, bare, kept }, 1, width, height),
+      })
+      for (const texture of [drawing, bare, kept]) { gl!.deleteTexture(texture) }
     }
     bitmap.close()
   }
@@ -243,11 +341,15 @@ export function createScatter () {
     gl!.useProgram(program)
     gl!.bindFramebuffer(gl!.FRAMEBUFFER, null)
     gl!.viewport(0, 0, source.width, source.height)
+    const drawing = textures.get(image)
     gl!.activeTexture(gl!.TEXTURE1)
-    gl!.bindTexture(gl!.TEXTURE_2D, textures.get(image) ?? null)
+    gl!.bindTexture(gl!.TEXTURE_2D, drawing?.paints ?? null)
+    gl!.activeTexture(gl!.TEXTURE2)
+    gl!.bindTexture(gl!.TEXTURE_2D, drawing?.lines ?? null)
     gl!.activeTexture(gl!.TEXTURE0)
     gl!.bindTexture(gl!.TEXTURE_2D, current.texture)
-    gl!.uniform1i(uniform('drawing'), 1)
+    gl!.uniform1i(uniform('paints'), 1)
+    gl!.uniform1i(uniform('lines'), 2)
     gl!.uniform2f(uniform('size'), side, side)
     gl!.uniform1f(uniform('unit'), unit())
     gl!.uniform2f(uniform('offset'), x, y)

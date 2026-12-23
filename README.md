@@ -40,7 +40,7 @@ Une publication dans Prismic relance le build par un webhook vers un deploy hook
 | `app/components/ArticleView.vue` | Mise en page des projets et de la page About |
 | `app/components/ImageSlider.vue` | Carrousel d'un projet |
 | `app/components/PaintingCanvas.vue` | Image cachée révélée au passage du pointeur : aquarelle (About et 404), ou pinceau sans WebGL 2 |
-| `app/utils/painting/` | Aquarelle : `watercolor.ts` en WebGL 2, `brush.ts` en canvas 2D (repli sans WebGL 2). Accueil : `scatter.ts` disperse le dessin sous la souris |
+| `app/utils/painting/` | Aquarelle : `watercolor.ts` en WebGL 2, `brush.ts` en canvas 2D (repli sans WebGL 2). Accueil : `scatter.ts` disperse la couleur du dessin sous la souris |
 | `app/assets/images/about-bubbles.png` | Masque des bulles de l'About, utilisé tant que le champ « Masque des bulles » est vide dans Prismic |
 | `customtypes/` | Modèles Prismic, envoyés avec `npx prismic@latest push` |
 | `app/plugins/site-content.ts` | Chargement des contenus Prismic, à la génération et en prévisualisation |
