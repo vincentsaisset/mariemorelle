@@ -24,10 +24,10 @@ test('le défilement de l’accueil finit sur un projet centré', async ({ page,
   await page.goto('/')
   await page.waitForTimeout(500)
   await settled(page)
-  // Écart entre le milieu de l'écran et le texte de chaque projet
+  // Écart entre le milieu de l'écran et chaque projet, corrigé du décalage optique (`OPTICAL_SHIFT`)
   const offsets = () => page.locator('.project a').evaluateAll(links => links.map((link) => {
     const { top, height } = link.getBoundingClientRect()
-    return Math.round(top + height / 2 - window.innerHeight / 2)
+    return Math.round(top + height / 2 - window.innerHeight / 2 - 6)
   }))
   await expect.poll(async () => (await offsets())[0]).toBe(0)
   await page.mouse.move(1000, 200)

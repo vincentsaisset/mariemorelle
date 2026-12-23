@@ -126,10 +126,13 @@ let centeredUid: string | null = null
 let hoveredUid: string | null = null
 let bandOpen = false
 
-/** Défilement qui centre chaque projet : c'est le milieu du texte qui compte, sans la marge au-dessus */
+/** L'interligne des tags laisse plus de vide sous le texte qu'au-dessus : on descend le bloc d'autant (px) */
+const OPTICAL_SHIFT = 6
+
+/** Défilement qui centre chaque projet : c'est le milieu du texte visible qui compte, sans la marge au-dessus */
 const measureStops = () => props.projects.map(({ uid }) => {
   const link = item(uid)!.querySelector<HTMLElement>('a')!
-  return offsetOf(uid) + link.offsetTop + link.offsetHeight / 2 - item(uid)!.offsetHeight / 2
+  return offsetOf(uid) + link.offsetTop + link.offsetHeight / 2 - item(uid)!.offsetHeight / 2 - OPTICAL_SHIFT
 })
 const indexOf = (uid: string | null) => Math.max(0, props.projects.findIndex(project => project.uid === uid))
 const resetScroll = () => scroll.reset(measureStops(), indexOf(activeUid.value))
