@@ -240,6 +240,11 @@ uniform float unit;
 uniform vec2 offset;
 /** Gris du papier déjà présent dans l'image, ou blanc si elle est détourée */
 uniform float paperTone;
+/** Plan posé devant celui-ci */
+uniform sampler2D frontPaints;
+uniform sampler2D frontLines;
+uniform vec2 frontOffset;
+uniform float hasFront;
 
 // Une couleur plus forte que son opacité donnerait des pixels parasites dans Safari
 vec4 over (vec4 line, vec4 paint) {
@@ -252,6 +257,16 @@ vec4 paintAt (vec2 at, float level) {
   return textureLod(paints, at, level) * inside.x * inside.y;
 }
 
+// Le plan de devant cache celui-ci même sans sa couleur, sinon leurs traits se mêlent.
+// Dessin intact, rien n'est retiré : les bords et les ombres du plan de devant restent exacts
+float visible (vec2 point, float box, vec4 cell) {
+  vec2 rest = (point - frontOffset) / box - ${SPILL.toFixed(2)};
+  vec2 within = step(vec2(0.0), rest) * step(rest, vec2(1.0));
+  float front = over(textureLod(frontLines, rest, 0.0), textureLod(frontPaints, rest, 0.0)).a;
+  float moved = smoothstep(0.0, 0.1, cell.r + length(cell.ba) / (20.0 * unit));
+  return 1.0 - hasFront * within.x * within.y * smoothstep(0.5, 0.9, front) * moved;
+}
+
 void main () {
   // Le canvas est affiché à l'endroit, WebGL compte depuis le bas
   vec2 local = vec2(uv.x, 1.0 - uv.y) * size;
@@ -262,10 +277,11 @@ void main () {
   vec2 rest = local / box - ${SPILL.toFixed(2)};
   vec2 within = step(vec2(0.0), rest) * step(rest, vec2(1.0));
   vec4 line = textureLod(lines, rest, 0.0) * within.x * within.y;
+  float seen = visible(point, box, cell);
   // Couleur intacte ici : rien d'autre à calculer
   if (loose == 0.0) {
     vec4 still = paintAt((local - cell.ba) / box - ${SPILL.toFixed(2)}, 0.0);
-    color = over(line, still);
+    color = over(line, still) * seen;
     return;
   }
   vec2 paper = point / unit;
@@ -292,7 +308,7 @@ void main () {
   pigment = max(mix(vec3(luma), pigment, 1.0 + 0.6 * rim), 0.0);
   pigment = pow(pigment, vec3(1.0 + rim * (0.7 + (grain - 0.5) * 0.8)));
   float alpha = paint.a * (1.0 - gone);
-  color = over(line, vec4(min(pigment * paperTone, 1.0) * alpha, alpha));
+  color = over(line, vec4(min(pigment * paperTone, 1.0) * alpha, alpha)) * seen;
 }`
 
 /** Un plan du dessin, et le canvas qui le remplace tant qu'il est dispersé */
@@ -459,13 +475,24 @@ export function createScatter () {
     ;[current, next] = [next, current]
   }
 
-  function draw ({ image, canvas, paperTone, offset }: Layer) {
+  function draw ({ image, canvas, paperTone, offset }: Layer, index: number) {
     const { program, uniform } = display
     const { x, y } = offset()
     gl!.useProgram(program)
     gl!.bindFramebuffer(gl!.FRAMEBUFFER, null)
     gl!.viewport(0, 0, source.width, source.height)
     const drawing = textures.get(image)
+    const front = layers[index + 1]
+    const cover = front && textures.get(front.image)
+    const shift = front?.offset() ?? { x: 0, y: 0 }
+    gl!.activeTexture(gl!.TEXTURE3)
+    gl!.bindTexture(gl!.TEXTURE_2D, cover?.paints ?? null)
+    gl!.activeTexture(gl!.TEXTURE4)
+    gl!.bindTexture(gl!.TEXTURE_2D, cover?.lines ?? null)
+    gl!.uniform1i(uniform('frontPaints'), 3)
+    gl!.uniform1i(uniform('frontLines'), 4)
+    gl!.uniform2f(uniform('frontOffset'), shift.x, shift.y)
+    gl!.uniform1f(uniform('hasFront'), cover ? 1 : 0)
     gl!.activeTexture(gl!.TEXTURE1)
     gl!.bindTexture(gl!.TEXTURE_2D, drawing?.paints ?? null)
     gl!.activeTexture(gl!.TEXTURE2)
