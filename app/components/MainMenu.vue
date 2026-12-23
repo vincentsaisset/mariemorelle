@@ -4,8 +4,20 @@ import { gsap } from '~/utils/gsap'
 const { menu } = useSiteContent()
 const route = useRoute()
 const list = useTemplateRef<HTMLElement>('list')
-/** Entrée cliquée : garde son état de survol pendant la transition */
+/** Entrée cliquée : passe en gras dès le clic, et l'entrée active redevient maigre */
 const clicked = ref<string | null>(null)
+
+function onClick (event: MouseEvent, path: string) {
+  // Ouverture dans un autre onglet : la page ne change pas
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return }
+  clicked.value = path
+}
+
+// Navigation annulée : le menu retrouve son état
+const removeAfterEach = useRouter().afterEach((_to, _from, failure) => {
+  if (failure) { clicked.value = null }
+})
+onBeforeUnmount(removeAfterEach)
 
 const items = computed(() => [
   { label: 'About', path: '/about' },
@@ -13,7 +25,8 @@ const items = computed(() => [
 ].map((item) => {
   const current = route.path.replace(/\/$/, '') === item.path
   // L'entrée active ramène à l'accueil
-  return { ...item, current, to: current ? '/' : item.path }
+  const bold = clicked.value === null ? current : clicked.value === item.path && !current
+  return { ...item, current, bold, to: current ? '/' : item.path }
 }))
 
 const labels = () => gsap.utils.toArray<HTMLElement>('.label', list.value)
@@ -31,8 +44,8 @@ defineExpose({
         <NuxtLink
           :to="item.to"
           :aria-current="item.current ? 'page' : undefined"
-          :class="{ bold: clicked === item.path ? !item.current : item.current, out: clicked === item.path && item.current }"
-          @click="clicked = item.path"
+          :class="{ bold: item.bold, out: clicked === item.path && item.current }"
+          @click="onClick($event, item.path)"
         >
           <span class="mask">
             <span class="label">
