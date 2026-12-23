@@ -6,6 +6,8 @@ import { clamp, rectQuad, toClipPath } from '~/utils/geometry'
 import type { Quad } from '~/utils/geometry'
 import { isBelow } from '~/utils/breakpoints'
 import { createScatter } from '~/utils/painting/scatter'
+import { createSnapScroll } from '~/utils/snap-scroll'
+import { readWheel } from '~/utils/wheel-steps'
 import MainMenu from '~/components/MainMenu.vue'
 
 const props = defineProps<{ projects: Project[], heading: string }>()
@@ -18,9 +20,11 @@ const menu = useTemplateRef<InstanceType<typeof MainMenu>>('menu')
 /** Projet dont l'image est affichée */
 const activeUid = ref<string | null>(null)
 const clickedUid = ref<string | null>(null)
-/** Titre survolé, et côté par lequel la souris y est entrée */
-const hoveredTitle = ref<{ uid: string, side: 'top' | 'bottom' } | null>(null)
-const projectPath = (uid: string) => `/projet/${uid}`
+type Side = 'top' | 'bottom'
+/** Titres en semi-gras (au centre ou survolés), et côté par lequel leur copie arrive */
+const rolledTitles = ref<Record<string, Side>>({})
+/** Les projets répétés pour tester une longue liste (`?projets=30`, en développement) partagent leur page */
+const projectPath = (uid: string) => `/projet/${uid.split('~')[0]}`
 
 const all = (selector: string, scope: Element | null = root.value) => gsap.utils.toArray<HTMLElement>(selector, scope)
 const item = (uid: string | null) => all('.project').find(el => el.dataset.uid === uid) ?? null
@@ -59,14 +63,18 @@ let split: SplitText | undefined
 let small = false
 const pointer = usePointer()
 
-/** Mode tactile : la liste se fait glisser au lieu de suivre la souris */
+/** Mode tactile : la liste se fait glisser au lieu de défiler à la molette */
 const isDragMode = () => small || pointer.isTouch
 
 // Le pointeur disperse le dessin affiché, comme de l'eau sur de l'encre
 let scatter: ReturnType<typeof createScatter> = null
 const imagesOf = (uid: string) => all('img', group(uid)) as HTMLImageElement[]
 
+/** Projet dont le dessin réagit à la souris */
+let scatteredUid: string | null = null
+
 function scatterDrawing (uid: string) {
+  scatteredUid = uid
   const target = group(uid)
   if (!scatter || !target) { return }
   target.classList.remove('scattered')
@@ -81,9 +89,9 @@ function scatterDrawing (uid: string) {
 }
 
 function onPointerMove (event: PointerEvent) {
-  if (!scatter || !activeUid.value) { return }
+  if (!scatter || !scatteredUid) { return }
   if (event.pointerType === 'touch' || isTransitioning()) { scatter.release(); return }
-  const canvas = group(activeUid.value)!.querySelector<HTMLElement>('canvas')!
+  const canvas = group(scatteredUid)!.querySelector<HTMLElement>('canvas')!
   scatter.move(event.clientX - canvas.offsetLeft, event.clientY - canvas.offsetTop)
 }
 
@@ -100,7 +108,7 @@ function reveal (uid: string) {
   }
   imageTimeline.to(group(uid), { opacity: 1, duration: 0.3, ease: 'power1.in' }, hadImage ? 0.2 : 0)
   activeUid.value = uid
-  scatterDrawing(uid)
+  if (isDragMode()) { scatterDrawing(uid) }
 }
 
 /** Côté d'entrée : `pointerenter` précède `pointermove`, `pointer` contient donc encore la position d'avant l'entrée */
@@ -110,36 +118,111 @@ function entrySide (event: PointerEvent) {
   return y < top + height / 2 ? 'top' : 'bottom'
 }
 
-function onProjectEnter (uid: string, event: PointerEvent) {
-  if (isTransitioning() || isDragMode() || event.pointerType === 'touch') { return }
-  hoveredTitle.value = { uid, side: entrySide(event) }
-  hoverTimeline?.kill()
-  hoverTimeline = gsap.timeline()
-    .to(quad.p2, { ...hovered.p2, duration: 0.3, ease: 'power3.out' }, 0)
-    .to(quad.p4, { ...hovered.p4, duration: 0.3, ease: 'power3.in' }, 0)
-    .to(quad.p1, { ...hovered.p1, duration: 0.3, ease: 'power3.out' }, 0.1)
-    .to(quad.p3, { ...hovered.p3, duration: 0.3, ease: 'power3.in' }, 0.1)
-  reveal(uid)
+// --- Défilement (souris et trackpad) : le projet arrêté au centre de la bande est le projet actif
+
+const scroll = createSnapScroll()
+/** Projet dont le titre est en semi-gras au centre, une fois la liste presque arrêtée */
+let centeredUid: string | null = null
+let hoveredUid: string | null = null
+let bandOpen = false
+
+/** Défilement qui centre chaque projet : c'est le milieu du texte qui compte, sans la marge au-dessus */
+const measureStops = () => props.projects.map(({ uid }) => {
+  const link = item(uid)!.querySelector<HTMLElement>('a')!
+  return offsetOf(uid) + link.offsetTop + link.offsetHeight / 2 - item(uid)!.offsetHeight / 2
+})
+const indexOf = (uid: string | null) => Math.max(0, props.projects.findIndex(project => project.uid === uid))
+const resetScroll = () => scroll.reset(measureStops(), indexOf(activeUid.value))
+
+function onWheel (event: WheelEvent) {
+  if (isDragMode()) { return }
+  const { axis, delta } = readWheel(event)
+  if (axis !== 'y' || !delta) { return }
+  event.preventDefault()
+  if (!isTransitioning()) { scroll.push(delta, event.timeStamp) }
 }
 
-function onProjectLeave () {
-  hoveredTitle.value = null
-  if (isTransitioning() || isDragMode()) { return }
+function onKeydown (event: KeyboardEvent) {
+  if (isTransitioning() || isDragMode() || event.altKey || event.ctrlKey || event.metaKey) { return }
+  const last = props.projects.length - 1
+  const index = { ArrowDown: scroll.targetIndex() + 1, ArrowUp: scroll.targetIndex() - 1, Home: 0, End: last }[event.key]
+  if (index === undefined) { return }
+  event.preventDefault()
+  scroll.goTo(index)
+}
+
+/** Au clavier, le projet qui prend le focus vient au centre */
+function onProjectFocus (uid: string, event: FocusEvent) {
+  if (isDragMode() || !(event.target as HTMLElement).matches(':focus-visible')) { return }
+  // Le navigateur a pu faire défiler la vue pour montrer le lien
+  root.value!.scrollTop = 0
+  if (!isTransitioning()) { scroll.goTo(indexOf(uid)) }
+}
+
+function roll (uid: string, side: Side) {
+  rolledTitles.value[uid] ??= side
+}
+function unroll (uid: string | null) {
+  if (uid && uid !== centeredUid && uid !== hoveredUid) { Reflect.deleteProperty(rolledTitles.value, uid) }
+}
+function resetTitles () {
+  centeredUid = hoveredUid = null
+  rolledTitles.value = {}
+}
+
+/** La bande s'ouvre quand la souris est sur le titre centré, liste arrêtée */
+function updateBand () {
+  const open = scroll.isResting() && hoveredUid !== null && hoveredUid === activeUid.value
+  if (open === bandOpen) { return }
+  bandOpen = open
+  const { p1, p2, p3, p4 } = open ? hovered : rest
+  const [first, second] = open ? ['power3.out', 'power3.in'] : ['power1.in', 'power1.out']
   hoverTimeline?.kill()
   hoverTimeline = gsap.timeline()
-    .to(quad.p2, { ...rest.p2, duration: 0.3, ease: 'power1.in' }, 0)
-    .to(quad.p4, { ...rest.p4, duration: 0.3, ease: 'power1.out' }, 0)
-    .to(quad.p1, { ...rest.p1, duration: 0.3, ease: 'power1.in' }, 0.1)
-    .to(quad.p3, { ...rest.p3, duration: 0.3, ease: 'power1.out' }, 0.1)
+    .to(quad.p2, { ...p2, duration: 0.3, ease: first }, 0)
+    .to(quad.p4, { ...p4, duration: 0.3, ease: second }, 0)
+    .to(quad.p1, { ...p1, duration: 0.3, ease: first }, 0.1)
+    .to(quad.p3, { ...p3, duration: 0.3, ease: second }, 0.1)
+}
+
+function renderScroll () {
+  const before = scroll.index()
+  const position = scroll.tick(gsap.ticker.deltaRatio())
+  const index = scroll.index()
+  const uid = props.projects[index]?.uid
+  if (!uid) { return }
+  gsap.set(wrapper.value, { y: -position })
+  if (index !== before) { reveal(uid) }
+  // Un défilement rapide ne réveille ni les titres ni la dispersion des projets traversés
+  if (uid !== centeredUid && index === scroll.targetIndex()) {
+    const previous = centeredUid
+    centeredUid = uid
+    roll(uid, indexOf(previous) > index ? 'top' : 'bottom')
+    unroll(previous)
+    if (scatteredUid !== uid) { scatterDrawing(uid) }
+  }
+  updateBand()
+}
+
+function onProjectEnter (uid: string, event: PointerEvent) {
+  if (isTransitioning() || isDragMode() || event.pointerType === 'touch') { return }
+  hoveredUid = uid
+  // Les titres qui passent sous une souris immobile ne réagissent pas
+  if (scroll.isResting()) { roll(uid, entrySide(event)) }
+}
+
+function onProjectLeave (uid: string) {
+  if (hoveredUid === uid) { hoveredUid = null }
+  if (!isTransitioning()) { unroll(uid) }
 }
 
 function onProjectClick (uid: string) {
   clickedUid.value = uid
-  if (isDragMode()) { reveal(uid) }
+  reveal(uid)
 }
 
-/** Position de la liste correspondant à la hauteur de la souris */
-const listTarget = () => -(wrapper.value!.offsetHeight - window.innerHeight) * pointerRatio().y
+/** Inclinaison maximale de la liste pendant le défilement, en degrés */
+const MAX_SKEW = 15
 
 /** Décalages opposés des deux plans de l'image, selon la souris */
 const parallax = () => {
@@ -147,12 +230,11 @@ const parallax = () => {
   return { x: 20 * (x - 0.5), y: -7.5 * (y - 0.5) }
 }
 
-let follow: { list: gsap.QuickToFunc, skew: gsap.QuickToFunc[], front: gsap.QuickToFunc[], back: gsap.QuickToFunc[] } | undefined
+let follow: { skew: gsap.QuickToFunc[], front: gsap.QuickToFunc[], back: gsap.QuickToFunc[] } | undefined
 function createFollow () {
   const to = (target: Element, property: string) => gsap.quickTo(target, property, { duration: 0.3, ease: 'power1.out' })
   const axes = (selector: string) => all(selector).flatMap(el => [to(el, 'x'), to(el, 'y')])
   return {
-    list: to(wrapper.value!, 'y'),
     skew: all('.project').map(el => to(el, 'skewY')),
     front: axes('.image-out'),
     back: axes('.image-in'),
@@ -165,11 +247,15 @@ function stopFollow () {
 
 function render () {
   if (!isTransitioning() && !isDragMode()) {
-    follow ??= createFollow()
-    const target = listTarget()
-    const skew = clamp(-30, 30, (wrapper.value!.getBoundingClientRect().top - target) / (window.innerHeight / 2) * 45)
+    if (!follow) {
+      follow = createFollow()
+      // Après un glissement au doigt, la liste repart d'où elle est
+      resetScroll()
+      scroll.moveFrom(-Number(gsap.getProperty(wrapper.value, 'y')))
+    }
+    renderScroll()
+    const skew = clamp(-MAX_SKEW, MAX_SKEW, scroll.lag() / (window.innerHeight / 2) * 45)
     const offset = parallax()
-    follow.list(target)
     follow.skew.forEach(set => set(skew))
     follow.front.forEach((set, i) => set(i % 2 ? offset.y : offset.x))
     follow.back.forEach((set, i) => set(i % 2 ? -offset.y : -offset.x))
@@ -203,6 +289,7 @@ function checkDraggable () {
   if (!draggable) { return }
   if (isDragMode()) {
     stopFollow()
+    resetTitles()
     draggable.enable()
   } else {
     draggable.disable()
@@ -252,7 +339,9 @@ function onResize () {
   measure()
   if (!isTransitioning()) {
     hoverTimeline?.kill()
+    bandOpen = false
     setQuad(rest)
+    if (follow && !isDragMode()) { resetScroll() }
     if (small && activeUid.value) { gsap.set(wrapper.value, { y: -offsetOf(activeUid.value) }) }
   }
   draggable?.applyBounds(root.value!)
@@ -323,6 +412,11 @@ function enter ({ first, from, fromPath }: EnterContext) {
   const uid = fromUid ?? props.projects[0]?.uid
   if (!uid) { return timeline }
   activeUid.value = uid
+  if (!isDragMode()) {
+    // Actif dès l'arrivée. Côté `top` : l'entrée décale la ligne vers le bas, rien ne doit se trouver au-dessus
+    centeredUid = uid
+    roll(uid, 'top')
+  }
   scatterDrawing(uid)
   scatter?.preload([...imagesOf(uid), ...all('.image-group img') as HTMLImageElement[]])
   gsap.set(wrapper.value, { y: small && !fromUid ? 0 : -Math.round(offsetOf(uid)) })
@@ -335,13 +429,14 @@ function enter ({ first, from, fromPath }: EnterContext) {
 
   const items = all('.project')
   if (!isDragMode()) {
-    // La liste et l'image rejoignent la position de la souris
+    // Le texte du projet vient au centre de la bande, et l'image rejoint la position de la souris
+    resetScroll()
     const at = start + (first ? 0.6 : 0.3)
     const duration = first ? 1.2 : 0.6
     const ease = first ? 'power1.inOut' : 'power1.out'
     timeline.add(() => {
       const offset = parallax()
-      gsap.to(wrapper.value, { y: listTarget(), duration, ease })
+      gsap.to(wrapper.value, { y: -measureStops()[indexOf(uid)]!, duration, ease })
       gsap.to(all('.image-out'), { ...offset, duration, ease })
       gsap.to(all('.image-in'), { x: -offset.x, y: -offset.y, duration, ease })
       if (first && items.length > 1) {
@@ -372,11 +467,12 @@ function enter ({ first, from, fromPath }: EnterContext) {
   if (fromUid) {
     timeline.from(all('.project-count', item(fromUid)), { opacity: 0, duration: 0.5, ease: 'power1.out' }, at)
   }
-  for (const el of items) {
+  for (const [index, el] of items.entries()) {
     if (el.dataset.uid === fromUid) { continue }
     timeline.from(all('.project-name .line', el), { paddingTop: lineHeight(), duration: 0.5, ease: 'power4.out', clearProps: 'paddingTop' }, at)
     timeline.from(all('.project-tags, .project-count', el), { opacity: 0, duration: 0.5, ease: 'power1.out' }, at)
-    if (first) { at += 0.2 }
+    // Au-delà, les titres sont hors de l'écran : ils ne retardent pas la fin de l'intro
+    if (first && index < 5) { at += 0.2 }
   }
   timeline.add(initDraggable)
   return timeline
@@ -385,7 +481,7 @@ function enter ({ first, from, fromPath }: EnterContext) {
 function leave (to: ViewKind) {
   releaseScatter()
   hoverTimeline?.kill()
-  hoveredTitle.value = null
+  resetTitles()
   stopFollow()
   draggable?.kill()
   draggable = undefined
@@ -429,6 +525,7 @@ onMounted(() => {
   gsap.ticker.add(render)
   gsap.ticker.add(renderScatter)
   window.addEventListener('resize', onResize)
+  window.addEventListener('keydown', onKeydown)
 })
 useView({ enter, leave })
 onBeforeUnmount(() => {
@@ -438,6 +535,7 @@ onBeforeUnmount(() => {
   gsap.ticker.remove(renderScatter)
   scatter?.dispose()
   window.removeEventListener('resize', onResize)
+  window.removeEventListener('keydown', onKeydown)
   hoverTimeline?.kill()
   imageTimeline?.kill()
   draggable?.kill()
@@ -446,7 +544,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main ref="root" class="view home" @pointerdown="onPointerDown">
+  <main ref="root" class="view home" @pointerdown="onPointerDown" @wheel="onWheel">
     <h1 class="visually-hidden">{{ heading }}</h1>
 
     <div ref="shape" class="shape" aria-hidden="true">
@@ -467,11 +565,12 @@ onBeforeUnmount(() => {
           <NuxtLink
             :to="projectPath(project.uid)"
             @pointerenter="onProjectEnter(project.uid, $event)"
-            @pointerleave="onProjectLeave"
+            @pointerleave="onProjectLeave(project.uid)"
+            @focus="onProjectFocus(project.uid, $event)"
             @click="onProjectClick(project.uid)"
           >
             <div>
-              <div class="project-title" :class="hoveredTitle?.uid === project.uid && `from-${hoveredTitle.side}`">
+              <div class="project-title" :class="rolledTitles[project.uid] && `from-${rolledTitles[project.uid]}`">
                 <h2 class="project-name">{{ project.name }} <span class="project-count">({{ project.images.length }})</span></h2>
               </div>
               <p class="project-tags"><span v-for="tag in project.tags" :key="tag">{{ tag }}</span></p>
