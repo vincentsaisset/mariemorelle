@@ -4,7 +4,7 @@ import { createProgram, FRAGMENT_HEADER, NOISE } from './shaders'
 /** Lavis superposés au plus, quand on passe vite d'un projet à l'autre */
 const MAX_WASHES = 8
 /** Durées en secondes : la couleur se répand, puis s'efface quand on quitte le projet */
-const SPREAD = 3.5
+const SPREAD = 6
 const FADE = 1.2
 
 /** Chaque lavis part d'un point et se répand sur le gris. Le pigment se concentre sur son bord, puis s'égalise. */
