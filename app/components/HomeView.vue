@@ -65,7 +65,7 @@ const pointer = usePointer()
 /** Mode tactile : la liste se fait glisser au lieu de suivre la souris */
 const isDragMode = () => small || pointer.isTouch
 
-// Lavis de la bande, à la couleur du projet affiché
+// Lavis de la bande, à la couleur du projet : au survol, ou celle du projet affiché au toucher
 let wash: ReturnType<typeof createBandWash> = null
 let leaving = false
 const cuts = new Map<string, Promise<void>>()
@@ -79,14 +79,18 @@ function cut (uid: string) {
   return cuts.get(uid)!
 }
 
-/** La couleur part de la souris, ou du milieu de la bande au toucher et à l'arrivée sur la page */
-async function pour (uid: string, fromPointer: boolean) {
-  const origin = fromPointer
-    ? { x: pointer.x, y: pointer.y }
-    : { x: window.innerWidth * (small ? 0.5 : 0.35), y: window.innerHeight / 2 }
+/** La couleur part de la souris, ou du milieu de la bande au toucher */
+async function pour (uid: string) {
+  const touch = isDragMode()
+  const origin = touch
+    ? { x: window.innerWidth * (small ? 0.5 : 0.35), y: window.innerHeight / 2 }
+    : { x: pointer.x, y: pointer.y }
+  wash?.fade()
   try { await cut(uid) } catch { return }
-  if (leaving || activeUid.value !== uid) { return }
-  wash?.pour(projectColors[uid] ?? '#f5f5f5', origin.x, origin.y)
+  // Entre-temps, on a pu quitter la page ou passer à un autre projet
+  if (leaving || (touch ? activeUid.value : hoveredTitle.value?.uid) !== uid) { return }
+  const color = projectColors[uid]
+  if (color) { wash?.pour(color, origin.x, origin.y) }
 }
 
 async function cutAll (first: string) {
@@ -96,7 +100,7 @@ async function cutAll (first: string) {
   }
 }
 
-const renderWash = (time: number) => wash?.render(time)
+const renderWash = () => wash?.render()
 
 function reveal (uid: string) {
   if (uid === activeUid.value) { return }
@@ -108,7 +112,7 @@ function reveal (uid: string) {
   }
   imageTimeline.to(group(uid), { opacity: 1, duration: 0.3, ease: 'power1.in' }, hadImage ? 0.2 : 0)
   activeUid.value = uid
-  if (wash) { pour(uid, !isDragMode()) }
+  if (wash && isDragMode()) { pour(uid) }
 }
 
 /** Côté d'entrée : `pointerenter` précède `pointermove`, `pointer` contient donc encore la position d'avant l'entrée */
@@ -128,11 +132,13 @@ function onProjectEnter (uid: string, event: PointerEvent) {
     .to(quad.p1, { ...hovered.p1, duration: 0.3, ease: 'power3.out' }, 0.1)
     .to(quad.p3, { ...hovered.p3, duration: 0.3, ease: 'power3.in' }, 0.1)
   reveal(uid)
+  if (wash) { pour(uid) }
 }
 
 function onProjectLeave () {
   hoveredTitle.value = null
   if (isTransitioning() || isDragMode()) { return }
+  wash?.fade()
   hoverTimeline?.kill()
   hoverTimeline = gsap.timeline()
     .to(quad.p2, { ...rest.p2, duration: 0.3, ease: 'power1.in' }, 0)
@@ -334,7 +340,7 @@ function enter ({ first, from, fromPath }: EnterContext) {
   gsap.set(wrapper.value, { y: small && !fromUid ? 0 : -Math.round(offsetOf(uid)) })
   timeline.to(group(uid), { opacity: 1, duration: 0.3, ease: 'power1.in' }, start + 0.4)
   if (wash) {
-    timeline.add(() => { pour(uid, false) }, start + 0.4)
+    if (isDragMode()) { timeline.add(() => { pour(uid) }, start + 0.4) }
     cutAll(uid)
   }
 
