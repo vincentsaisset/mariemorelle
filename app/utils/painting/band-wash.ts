@@ -90,7 +90,7 @@ export function createBandWash (canvas: HTMLCanvasElement, instant = false) {
       if (washes.length === MAX_WASHES) { gsap.killTweensOf(washes.shift()!) }
       const wash: Wash = { tint: toRgb(hex), x, y, seed: Math.random() * 500, progress: 0, opacity: 1 }
       washes.push(wash)
-      gsap.to(wash, { progress: 1, duration: instant ? 0 : SPREAD, ease: 'power2.inOut', onUpdate: invalidate })
+      gsap.to(wash, { progress: 1, duration: instant ? 0 : SPREAD, ease: 'power2.out', onUpdate: invalidate })
     },
     /** Efface les couleurs présentes, même en cours de route : la bande revient au gris */
     fade () {
@@ -100,7 +100,7 @@ export function createBandWash (canvas: HTMLCanvasElement, instant = false) {
         gsap.to(wash, {
           opacity: 0,
           duration: instant ? 0 : FADE,
-          ease: 'power2.inOut',
+          ease: 'power2.out',
           onUpdate: invalidate,
           onComplete: () => {
             gsap.killTweensOf(wash)
