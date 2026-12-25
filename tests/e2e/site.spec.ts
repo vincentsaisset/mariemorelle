@@ -45,6 +45,21 @@ test('le défilement de l’accueil finit sur un projet centré', async ({ page,
   await expect(page).toHaveURL(/\/projet\//)
 })
 
+test('la bande prend la couleur du projet centré', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'pas de clavier au doigt')
+  await page.goto('/')
+  await page.waitForTimeout(500)
+  await settled(page)
+  const band = page.locator('.shape-background')
+  await expect(band).toHaveCSS('background-color', 'rgb(243, 234, 202)')
+  await page.keyboard.press('ArrowDown')
+  await expect(band).toHaveCSS('background-color', 'rgb(236, 213, 218)')
+  // Les couleurs traversées par un défilement rapide disparaissent une fois recouvertes
+  await page.keyboard.press('End')
+  await expect(band).toHaveCSS('background-color', 'rgb(223, 229, 195)')
+  await expect(band.locator('span')).toHaveCount(0)
+})
+
 test('le carrousel boucle au clavier', async ({ page }) => {
   await page.goto('/projet/causette')
   await page.waitForTimeout(500)

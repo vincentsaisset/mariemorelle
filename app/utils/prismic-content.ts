@@ -1,6 +1,7 @@
 import { asHTML, asImageSrc, asLink, isFilled } from '@prismicio/client'
 import type { Content, ImageField, KeyTextField } from '@prismicio/client'
 import type { PageMeta, ProjectImage, ResponsiveImage, SiteContent } from '~/types/content'
+import { BAND_GREY, projectColors } from '~/utils/project-colors'
 
 type AnyDocument = Content.AllDocumentTypes
 
@@ -57,7 +58,9 @@ export function toSiteContent (documents: AnyDocument[]): SiteContent {
         name,
         tags: projectCategories.map(({ data: { name: tag } }) => tag ?? ''),
         types: projectCategories.map(({ uid }) => uid),
-        background: src(data.home_background),
+        color: projectColors[doc.uid] ?? BAND_GREY,
+        // Sans perte : les traces de compression autour des traits gêneraient le détourage (`cut-paper.ts`)
+        background: asImageSrc(data.home_background, { fm: 'webp', lossless: true, auto: undefined }) ?? '',
         foreground: src(data.home_foreground),
         images: data.gallery.filter(({ image }) => isFilled.image(image)).map(({ image }, index): ProjectImage => ({
           url: src(image),

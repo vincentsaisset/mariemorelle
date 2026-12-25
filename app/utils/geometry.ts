@@ -17,3 +17,8 @@ export const toClipPath = ({ p1, p2, p3, p4 }: Quad) =>
   `polygon(${[p1, p2, p3, p4].map(p => `${px(p.x)} ${px(p.y)}`).join(', ')})`
 
 export const clamp = (min: number, max: number, value: number) => Math.max(min, Math.min(max, value))
+
+export const mixPoint = (from: Point, to: Point, ratio: number): Point => ({
+  x: from.x + (to.x - from.x) * ratio,
+  y: from.y + (to.y - from.y) * ratio,
+})
