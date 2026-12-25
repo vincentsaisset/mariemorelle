@@ -10,8 +10,6 @@ export interface Project {
   tags: string[]
   /** uid des types (`/type/:uid`) auxquels le projet appartient */
   types: string[]
-  /** Couleur de la bande de l'accueil */
-  color: string
   background: string
   foreground: string
   images: ProjectImage[]

@@ -2,12 +2,9 @@
 import type { Project } from '~/types/content'
 import type { EnterContext, ViewKind } from '~/composables/useView'
 import { Draggable, SplitText, gsap } from '~/utils/gsap'
-import { createBandColors } from '~/utils/band-colors'
-import { BAND_GREY } from '~/utils/project-colors'
 import { clamp, rectQuad, toClipPath } from '~/utils/geometry'
 import type { Quad } from '~/utils/geometry'
 import { isBelow } from '~/utils/breakpoints'
-import { cutPaper } from '~/utils/painting/cut-paper'
 import { createScatter } from '~/utils/painting/scatter'
 import { createSnapScroll } from '~/utils/snap-scroll'
 import { readWheel } from '~/utils/wheel-steps'
@@ -17,7 +14,6 @@ const props = defineProps<{ projects: Project[], heading: string }>()
 
 const root = useTemplateRef<HTMLElement>('root')
 const shape = useTemplateRef<HTMLElement>('shape')
-const bandElement = useTemplateRef<HTMLElement>('bandElement')
 const wrapper = useTemplateRef<HTMLElement>('wrapper')
 const menu = useTemplateRef<InstanceType<typeof MainMenu>>('menu')
 
@@ -32,10 +28,9 @@ const projectPath = (uid: string) => `/projet/${uid.split('~')[0]}`
 
 const all = (selector: string, scope: Element | null = root.value) => gsap.utils.toArray<HTMLElement>(selector, scope)
 const item = (uid: string | null) => all('.project').find(el => el.dataset.uid === uid) ?? null
-/** Les deux plans du dessin d'un projet, celui du fond d'abord */
-const groups = (uid: string) => all('.image-group').filter(el => el.dataset.uid === uid)
+const group = (uid: string) => all('.image-group').find(el => el.dataset.uid === uid) ?? null
 
-// Bande : le même polygone découpe le fond et l'arrière-plan des images
+// Bande grise : le même polygone découpe le fond et l'arrière-plan des images
 let quad: Quad = rectQuad(0, 0, 0, 0)
 let rest: Quad = quad
 let hovered: Quad = quad
@@ -61,10 +56,6 @@ const fullscreen = () => rectQuad(0, 0, window.innerWidth, window.innerHeight)
 const POINTS = ['p1', 'p2', 'p3', 'p4'] as const
 const setQuad = ({ p1, p2, p3, p4 }: Quad) => { quad = { p1: { ...p1 }, p2: { ...p2 }, p3: { ...p3 }, p4: { ...p4 } } }
 
-// La bande prend la couleur du projet actif
-let colors: ReturnType<typeof createBandColors> | undefined
-const colorOf = (uid: string) => props.projects[indexOf(uid)]!.color
-
 let hoverTimeline: gsap.core.Timeline | undefined
 let imageTimeline: gsap.core.Timeline | undefined
 let draggable: Draggable | undefined
@@ -77,42 +68,30 @@ const isDragMode = () => small || pointer.isTouch
 
 // Le pointeur disperse le dessin affiché, comme de l'eau sur de l'encre
 let scatter: ReturnType<typeof createScatter> = null
-const imagesOf = (uid: string) => groups(uid).flatMap(el => all('img', el)) as HTMLImageElement[]
+const imagesOf = (uid: string) => all('img', group(uid)) as HTMLImageElement[]
 
 /** Projet dont le dessin réagit à la souris */
 let scatteredUid: string | null = null
 
 function scatterDrawing (uid: string) {
   scatteredUid = uid
-  const targets = groups(uid)
-  if (!scatter || !targets.length) { return }
-  for (const el of targets) { el.classList.remove('scattered') }
-  const canvases = targets.flatMap(el => all('canvas', el)) as HTMLCanvasElement[]
+  const target = group(uid)
+  if (!scatter || !target) { return }
+  target.classList.remove('scattered')
+  const canvases = all('canvas', target) as HTMLCanvasElement[]
   scatter.setLayers(imagesOf(uid).map((image, i) => ({
     image,
     canvas: canvases[i]!,
-    // L'arrière-plan est aplati sur un papier gris, tant qu'il n'est pas détouré
-    get paperTone () { return i === 0 && !targets[0]!.classList.contains('cut') ? 245 / 255 : 1 },
+    // L'arrière-plan est aplati sur le gris de la bande
+    paperTone: i === 0 ? 245 / 255 : 1,
     offset: () => ({ x: Number(gsap.getProperty(image, 'x')), y: Number(gsap.getProperty(image, 'y')) }),
-  })), (wet) => { for (const el of targets) { el.classList.toggle('scattered', wet) } })
-}
-
-/** Détoure les arrière-plans, celui du projet affiché d'abord, puis prépare la dispersion */
-async function prepareDrawings (first: string) {
-  for (const uid of [first, ...props.projects.map(project => project.uid).filter(uid => uid !== first)]) {
-    const [back] = groups(uid)
-    const [image] = imagesOf(uid)
-    if (!back || !image) { continue }
-    // En cas d'échec, l'arrière-plan reste fondu dans la couleur (`.back` dans le CSS)
-    await cutPaper(image).then(() => back.classList.add('cut'), () => {})
-  }
-  await scatter?.preload([...imagesOf(first), ...all('.image-group img') as HTMLImageElement[]])
+  })), wet => target.classList.toggle('scattered', wet))
 }
 
 function onPointerMove (event: PointerEvent) {
   if (!scatter || !scatteredUid) { return }
   if (event.pointerType === 'touch' || isTransitioning()) { scatter.release(); return }
-  const canvas = groups(scatteredUid)[0]!.querySelector<HTMLElement>('canvas')!
+  const canvas = group(scatteredUid)!.querySelector<HTMLElement>('canvas')!
   scatter.move(event.clientX - canvas.offsetLeft, event.clientY - canvas.offsetTop)
 }
 
@@ -127,9 +106,7 @@ function reveal (uid: string) {
   if (hadImage) {
     imageTimeline.to(all('.image-group').filter(el => el.dataset.uid !== uid), { opacity: 0, duration: 0.3, ease: 'power1.out' }, 0)
   }
-  imageTimeline.to(groups(uid), { opacity: 1, duration: 0.3, ease: 'power1.in' }, hadImage ? 0.2 : 0)
-  // La couleur va dans le sens du défilement : vers la droite en descendant, vers la gauche en remontant
-  colors?.sweep(colorOf(uid), indexOf(uid) > indexOf(activeUid.value))
+  imageTimeline.to(group(uid), { opacity: 1, duration: 0.3, ease: 'power1.in' }, hadImage ? 0.2 : 0)
   activeUid.value = uid
   if (isDragMode()) { scatterDrawing(uid) }
 }
@@ -291,7 +268,6 @@ function render () {
     lastClip = clip
     shape.value!.style.setProperty('--clip', clip)
   }
-  colors?.render(quad)
 }
 
 // --- Glisser (mobile et écrans tactiles)
@@ -447,13 +423,6 @@ function enter ({ first, from, fromPath }: EnterContext) {
   const uid = fromUid ?? props.projects[0]?.uid
   if (!uid) { return timeline }
   activeUid.value = uid
-  if (first) {
-    colors?.set(colorOf(uid))
-  } else {
-    // La bande repart de la couleur de la liste précédente, ou du gris de la page qui se referme
-    colors?.set(isList(from) ? colors.current() : BAND_GREY)
-    timeline.add(() => colors?.sweep(colorOf(uid)), isList(from) ? 0 : 0.3)
-  }
   if (!isDragMode()) {
     // Actif dès l'arrivée. Côté `top` : l'entrée décale la ligne vers le bas, rien ne doit se trouver au-dessus
     centeredUid = uid
@@ -466,10 +435,10 @@ function enter ({ first, from, fromPath }: EnterContext) {
     }
   }
   scatterDrawing(uid)
-  prepareDrawings(uid)
+  scatter?.preload([...imagesOf(uid), ...all('.image-group img') as HTMLImageElement[]])
   // La liste est déjà à sa place, à la hauteur du titre de la page projet
   gsap.set(wrapper.value, { y: small && !fromUid ? 0 : -offsetOf(uid) })
-  timeline.to(groups(uid), { opacity: 1, duration: 0.3, ease: 'power1.in' }, start + 0.4)
+  timeline.to(group(uid), { opacity: 1, duration: 0.3, ease: 'power1.in' }, start + 0.4)
 
   if (!isList(from)) {
     timeline.add(menu.value!.enter(), start + 0.4)
@@ -546,14 +515,12 @@ function leave (to: ViewKind) {
     timeline.to(others.flatMap(el => all('.project-tags, .project-count', el)), { opacity: 0, duration: 0.5, ease: 'power1.out' }, 0.3)
   }
 
-  const drawings = all('.image-group')
-  timeline.to(drawings, { opacity: 0, duration: 0.5, ease: 'power1.out' }, 1.1)
-  timeline.to(drawings, { scale: to === 'project' ? 1.2 : 0.8, duration: 0.8, ease: 'power1.in' }, 0.9)
+  const groups = all('.image-group')
+  timeline.to(groups, { opacity: 0, duration: 0.5, ease: 'power1.out' }, 1.1)
+  timeline.to(groups, { scale: to === 'project' ? 1.2 : 0.8, duration: 0.8, ease: 'power1.in' }, 0.9)
 
   if (!isList(to)) {
     const target = fullscreen()
-    // Les autres pages sont grises
-    timeline.add(() => colors?.sweep(BAND_GREY, true, 0.8), 0.8)
     for (const point of POINTS) {
       timeline.to(quad[point], { ...target[point], duration: 0.8, ease: 'power3.inOut' }, point === 'p1' || point === 'p3' ? 0.9 : 0.8)
     }
@@ -564,7 +531,6 @@ function leave (to: ViewKind) {
 }
 
 onMounted(() => {
-  colors = createBandColors(bandElement.value!)
   if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) { scatter = createScatter() }
   window.addEventListener('pointermove', onPointerMove)
   document.documentElement.addEventListener('pointerleave', releaseScatter)
@@ -580,7 +546,6 @@ onBeforeUnmount(() => {
   gsap.ticker.remove(render)
   gsap.ticker.remove(renderScatter)
   scatter?.dispose()
-  colors?.dispose()
   window.removeEventListener('resize', onResize)
   window.removeEventListener('keydown', onKeydown)
   hoverTimeline?.kill()
@@ -595,14 +560,12 @@ onBeforeUnmount(() => {
     <h1 class="visually-hidden">{{ heading }}</h1>
 
     <div ref="shape" class="shape" aria-hidden="true">
-      <div ref="bandElement" class="shape-background" />
-      <div v-for="project in projects" :key="project.uid" class="image-group back" :data-uid="project.uid">
+      <div class="shape-background" />
+      <div v-for="project in projects" :key="project.uid" class="image-group" :data-uid="project.uid">
         <div class="image-mask">
           <img class="image image-in" :src="project.background" alt="" width="560" height="560" crossorigin="anonymous">
           <canvas class="image image-in spill" />
         </div>
-      </div>
-      <div v-for="project in projects" :key="project.uid" class="image-group" :data-uid="project.uid">
         <img class="image image-out" :src="project.foreground" alt="" width="560" height="560" crossorigin="anonymous">
         <canvas class="image image-out spill" />
       </div>
@@ -653,7 +616,6 @@ onBeforeUnmount(() => {
 }
 
 .shape {
-  isolation: isolate;
   --clip: polygon(0 0, 0 0, 0 0, 0 0);
 }
 
@@ -666,24 +628,9 @@ onBeforeUnmount(() => {
   background: var(--grey);
 }
 
-.shape-background :deep(span) {
-  position: absolute;
-  inset: 0;
-}
-
 .image-group {
   opacity: 0;
   transform-origin: calc(var(--image-left) + var(--image) / 2) 50%;
-}
-
-/* Les arrière-plans sont aplatis sur un papier gris (#f5f5f5). Avant leur détourage, ou s'il échoue, ce gris éclairci
-   jusqu'au blanc laisse voir la couleur de la bande */
-.back:not(.cut) {
-  mix-blend-mode: multiply;
-}
-
-.back:not(.cut) .image {
-  filter: brightness(1.05);
 }
 
 .image {
