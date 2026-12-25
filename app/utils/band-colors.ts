@@ -53,8 +53,8 @@ export function createBandColors (band: HTMLElement) {
         band.style.background = color
       },
     })
-      .to(state, { top: 1, duration, ease: 'power3.inOut' }, 0)
-      .to(state, { bottom: 1, duration, ease: 'power3.inOut' }, LAG)
+      .to(state, { top: 1, duration, ease: 'power4.inOut' }, 0)
+      .to(state, { bottom: 1, duration, ease: 'power4.inOut' }, LAG)
   }
 
   return {
